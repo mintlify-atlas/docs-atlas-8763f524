@@ -1,97 +1,66 @@
 ---
-title: "Introduction"
-description: "Welcome to the new home for your documentation"
+title: "puppet_agent"
+description: "A Puppet module for installing, upgrading, and managing Puppet agents across Linux, Windows, macOS, AIX, and Solaris platforms."
 ---
 
-## Setting up
+The `puppet_agent` module handles the full lifecycle of Puppet agent management: installing the right package repository, migrating configuration to new locations, and ensuring the correct agent version is installed. It supports open-source Puppet and Puppet Enterprise (PE) across 15+ operating systems.
 
-Get your documentation site up and running in minutes.
-
-<Card
-  title="Start here"
-  icon="rocket"
-  href="/quickstart"
-  horizontal
->
-  Follow our three step quickstart guide.
-</Card>
-
-## Make it yours
-
-Design a docs site that looks great and empowers your users.
-
-<Columns cols={2}>
-  <Card
-    title="Edit locally"
-    icon="pen-to-square"
-    href="/development"
-  >
-    Edit your docs locally and preview them in real time.
+<CardGroup cols={2}>
+  <Card title="Quick Start" icon="rocket" href="/quickstart">
+    Install the module and upgrade your first agent in minutes
   </Card>
-  <Card
-    title="Customize your site"
-    icon="palette"
-    href="/essentials/settings"
-  >
-    Customize the design and colors of your site to match your brand.
+  <Card title="Requirements" icon="list-check" href="/requirements">
+    Supported platforms, Puppet versions, and dependencies
   </Card>
-    <Card
-    title="Set up navigation"
-    icon="map"
-    href="/essentials/navigation"
-  >
-    Organize your docs to help users find what they need and succeed with your product.
+  <Card title="Installation & Upgrade" icon="arrow-up-from-bracket" href="/guides/basic-installation">
+    Step-by-step guides for installing and upgrading agents
   </Card>
-  <Card
-    title="API documentation"
-    icon="terminal"
-    href="/api-reference/introduction"
-  >
-    Auto-generate API documentation from OpenAPI specifications.
+  <Card title="Bolt Tasks & Plans" icon="bolt" href="/tasks/overview">
+    Run tasks remotely to install, check, and manage agents with Bolt
   </Card>
-</Columns>
+  <Card title="Configuration" icon="sliders" href="/guides/configuration">
+    Manage puppet.conf settings and agent service configuration
+  </Card>
+  <Card title="Reference" icon="book" href="/reference/puppet-agent-class">
+    Full parameter and API reference for the puppet_agent class
+  </Card>
+</CardGroup>
 
-## Create beautiful pages
+## What puppet_agent does
 
-Everything you need to create world-class documentation.
+<Steps>
+  <Step title="Install the module">
+    Add `puppetlabs-puppet_agent` to your Puppetfile or install it directly:
+    ```bash
+    puppet module install puppetlabs-puppet_agent
+    ```
+  </Step>
+  <Step title="Declare the class">
+    Add the `puppet_agent` class to nodes you want to manage, specifying the target version:
+    ```puppet
+    class { 'puppet_agent':
+      package_version => '8.10.0',
+      collection      => 'puppet8',
+    }
+    ```
+  </Step>
+  <Step title="Apply the catalog">
+    Run `puppet agent -t` on the target node. The module configures the correct repository, installs the package, and restarts the agent service.
+  </Step>
+  <Step title="Verify the upgrade">
+    Check the installed version with the `puppet_agent::version` Bolt task or by inspecting the `aio_agent_version` fact.
+  </Step>
+</Steps>
 
-<Columns cols={2}>
-  <Card
-    title="Write with MDX"
-    icon="pen-fancy"
-    href="/essentials/markdown"
-  >
-    Use MDX to style your docs pages.
-  </Card>
-  <Card
-    title="Code samples"
-    icon="code"
-    href="/essentials/code"
-  >
-    Add sample code to demonstrate how to use your product.
-  </Card>
-  <Card
-    title="Images"
-    icon="image"
-    href="/essentials/images"
-  >
-    Display images and other media.
-  </Card>
-  <Card
-    title="Reusable snippets"
-    icon="recycle"
-    href="/essentials/reusable-snippets"
-  >
-    Write once and reuse across your docs.
-  </Card>
-</Columns>
+## Key capabilities
 
-## Need inspiration?
+- **Multi-platform**: Supports RedHat, CentOS, Debian, Ubuntu, Fedora, SLES, Solaris, AIX, macOS, Windows, Amazon Linux, AlmaLinux, Rocky, and more
+- **Puppet Enterprise integration**: Automatically downloads packages from the PE master; supports alternate PE sources
+- **Flexible sourcing**: Mirror public Puppet repositories, use absolute local paths, or pull from the PE master
+- **Bolt-native**: Ships with tasks for remote install, version check, agent run, and facts diff — usable without a Puppet master
+- **Configuration management**: Enforce specific `puppet.conf` settings like `runinterval`, environment, and server via the `config` parameter
+- **Auto-versioning**: Set `package_version => 'auto'` to always match the compiling master's agent version
 
-<Card
-  title="See complete examples"
-  icon="stars"
-  href="https://mintlify.com/customers"
->
-  Browse our showcase of exceptional documentation sites.
-</Card>
+<Note>
+  Agents must be running Puppet 6 or later before upgrading with this module. The minimum required Puppet version for the module itself is Puppet 7.
+</Note>

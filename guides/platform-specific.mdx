@@ -1,0 +1,414 @@
+---
+title: "Platform-Specific Configuration"
+description: "Parameters and behaviors specific to Windows, macOS, SLES, Solaris, AIX, RedHat, and Debian platforms."
+---
+
+The `puppet_agent` module supports a wide range of operating systems.
+Several parameters only apply to specific platforms or have platform-dependent
+behavior. This page documents those differences.
+
+<Tabs>
+  <Tab title="Windows">
+
+## Windows
+
+Windows agent installation is handled by an MSI package and a PowerShell
+installation script. The following parameters are Windows-only.
+
+### `install_dir`
+
+The directory into which the Puppet agent should be installed. Applies only
+during an upgrade to a new version — it will not force re-installation of the
+same version into a different directory. The path must use backslashes and be
+absolute:
+
+```puppet
+class { 'puppet_agent':
+  package_version => '8.0.0',
+  install_dir     => 'D:\Program Files\Puppet Labs',
+}
+```
+
+### `install_options`
+
+An array of additional MSI properties to pass to the installer. Each element
+can be a string or a hash. Paths inside options must use backslashes.
+
+The default value is `REINSTALLMODE="amus"` when no options are supplied.
+
+```puppet
+class { 'puppet_agent':
+  package_version => '8.0.0',
+  install_options => [
+    'PUPPET_AGENT_ACCOUNT_DOMAIN=ExampleCorp',
+    'PUPPET_AGENT_ACCOUNT_USER=bob',
+    'PUPPET_AGENT_ACCOUNT_PASSWORD=password',
+    'ENABLE_LONG_PATHS=true',
+  ],
+}
+```
+
+For [group Managed Service Accounts (gMSAs)](https://docs.microsoft.com/en-us/windows-server/security/group-managed-service-accounts/group-managed-service-accounts-overview),
+specify the domain and gMSA user without a password:
+
+```puppet
+class { 'puppet_agent':
+  package_version => '8.0.0',
+  install_options => [
+    'PUPPET_AGENT_ACCOUNT_DOMAIN=<AGENT_DOMAIN_NAME>',
+    'PUPPET_AGENT_ACCOUNT_USER=<gMSA_USER>',
+  ],
+}
+```
+
+<Note>
+The `ENABLE_LONG_PATHS` option disables the Windows 260-character `MAX_PATH`
+limitation. It requires Windows 10 version 1607 or later and Puppet 6.25.0 /
+7.10.0 or newer.
+</Note>
+
+### `msi_move_locked_files`
+
+<Warning>
+This parameter only applies to upgrades from Puppet 5 prior to 5.5.17 or
+Puppet 6 prior to 6.8.0. If you set it to `true` when upgrading to Puppet 5 >=
+5.5.17 or Puppet 6 >= 6.8.0, Puppet can enter a state where `puppet --version`
+reports the old version while Windows reports the new package version. To recover,
+add `ADDLOCAL=ALL` to `install_options`:
+
+```puppet
+install_options => ['REINSTALLMODE="amus"', 'ADDLOCAL=ALL']
+```
+</Warning>
+
+When file locks cause unnecessary service restarts during older upgrades, set
+`msi_move_locked_files` to `true`. The module will move known lock-prone files
+before running the installer:
+
+```puppet
+class { 'puppet_agent':
+  package_version      => '6.8.0',
+  msi_move_locked_files => true,
+}
+```
+
+### `wait_for_pxp_agent_exit`
+
+The maximum time in milliseconds that the installation PowerShell script waits
+for the PXP agent to exit before proceeding. The default is 2 minutes
+(120000 ms). Example setting an 8-minute timeout:
+
+```puppet
+class { 'puppet_agent':
+  package_version      => '8.0.0',
+  wait_for_pxp_agent_exit => 480000,
+}
+```
+
+### `wait_for_puppet_run`
+
+The maximum time in milliseconds the installation script waits for the current
+Puppet agent run to finish before starting the upgrade. The default is 2 minutes
+(120000 ms):
+
+```puppet
+class { 'puppet_agent':
+  package_version    => '8.0.0',
+  wait_for_puppet_run => 480000,
+}
+```
+
+### Known Windows limitations
+
+- To upgrade by running `puppet agent -t` interactively, leave the console open
+  until the upgrade completes. A PID file at
+  `Drive:\ProgramData\PuppetLabs\puppet\cache\state\puppet_agent_upgrade.pid`
+  indicates an upgrade is in progress.
+- MSI installation failures do not surface as Puppet errors. Check the MSI log file (named `puppet-TIMESTAMP-installer.log`) in the system temp directory for details.
+
+</Tab>
+<Tab title="macOS">
+
+## macOS
+
+On macOS (Darwin), the module installs a `.dmg` package and runs an installation
+shell script asynchronously so the current Puppet run can complete without
+waiting for the OS installer to finish.
+
+Package resolution follows this priority order:
+
+1. `absolute_source` — a fully-qualified local or UNC path to the `.dmg`.
+2. PE master package serve — used automatically when `is_pe` is `true` and
+   `use_alternate_sources` is `false`.
+3. `alternate_pe_source` — an alternate PE master URL.
+4. `mac_source` — a mirror of `downloads.puppet.com` (default:
+   `https://downloads.puppet.com`).
+
+The module automatically detects the macOS major version and selects the
+matching package. For macOS 10.x the full `10.x` string is used; for macOS
+11+ only the major version number is used.
+
+```puppet
+# Use a custom downloads mirror
+class { 'puppet_agent':
+  package_version => '8.0.0',
+  collection      => 'puppet8',
+  mac_source      => 'https://my-puppet-downloads-mirror.example.com',
+}
+```
+
+<Warning>
+macOS open-source packages are not supported in `puppet_agent` module releases
+prior to v2.1.0. Upgrade the module before managing macOS agents.
+</Warning>
+
+<Note>
+Setting `package_version` to `'latest'` is not supported on macOS. Use an
+explicit version string or `'present'`.
+</Note>
+
+  </Tab>
+  <Tab title="SLES / SUSE">
+
+## SLES / SUSE
+
+Only SLES (SUSE Linux Enterprise Server) is supported. Other SUSE variants
+will fail at catalog compilation.
+
+Supported SLES major versions: **11**, **12**, and **15**.
+
+### Repository management
+
+When `manage_repo` is `true` (the default), the module creates a zypper
+repository at `/etc/zypp/repos.d/pc_repo.repo`. The repository is configured
+with GPG checking enabled and SSL verification disabled (zypper has known issues
+validating self-signed CAs used by the PE master).
+
+```puppet
+class { 'puppet_agent':
+  package_version => '8.0.0',
+  collection      => 'puppet8',
+  manage_repo     => true,
+}
+```
+
+To use a pre-configured internal repository instead:
+
+```puppet
+class { 'puppet_agent':
+  package_version => '8.0.0',
+  collection      => 'puppet8',
+  manage_repo     => false,
+}
+```
+
+### SLES 11 and PE
+
+On SLES 11 with a PE installation, the module downloads the RPM package
+directly rather than configuring a zypper repository, and installs it using the
+`rpm` provider with GPG signature verification.
+
+The zypper repo file at `/etc/zypp/repos.d/pc_repo.repo` is removed if it
+exists, to prevent zypper from entering a broken state.
+
+### GPG key and PKI directory
+
+The module imports the Puppet GPG signing key from
+`/etc/pki/rpm-gpg/RPM-GPG-KEY-puppet`. The `/etc/pki` and `/etc/pki/rpm-gpg`
+directories are created unless `manage_pki_dir` is set to `false`:
+
+```puppet
+class { 'puppet_agent':
+  package_version => '8.0.0',
+  manage_pki_dir  => false,  # /etc/pki already managed by another module
+}
+```
+
+  </Tab>
+  <Tab title="Solaris">
+
+## Solaris
+
+<Warning>
+Solaris upgrades are only supported on **Puppet Enterprise**. The module will
+fail at catalog compilation on open-source Puppet installations.
+</Warning>
+
+Solaris packages must be made available via the
+[puppetlabs-pe_repo](https://forge.puppet.com/puppetlabs/pe_repo) module on the
+PE master. The default `solaris_source` is `puppet:///pe_packages`, pointing
+to the PE master's package serve.
+
+To use an alternate location, set `solaris_source` to a mirror that replicates
+the same directory structure as the PE master package serve:
+
+```puppet
+class { 'puppet_agent':
+  package_version => '8.0.0',
+  solaris_source  => 'https://my-pe_master-mirror.example.com',
+}
+```
+
+### Solaris 10
+
+Packages are `.pkg.gz` files. The module downloads the compressed package,
+decompresses it with `gzip -d`, and uses a `solaris-noask` response file to
+suppress prompts during installation.
+
+### Solaris 11
+
+Uses IPS (Image Packaging System) `.p5p` packages. The module creates a local
+IPS repository at `/etc/puppetlabs/installer/solaris.repo`, imports the package
+into it, and then installs from that local repository.
+
+Service startup on Solaris 11 is handled by an asynchronous shell script
+(`solaris_start_puppet.sh`) so the current Puppet run can complete before the
+new agent starts.
+
+<Note>
+Setting `package_version` to `'latest'` is not supported on Solaris. Use an
+explicit version string or `'present'`.
+</Note>
+
+  </Tab>
+  <Tab title="AIX">
+
+## AIX
+
+<Warning>
+AIX upgrades are only supported on **Puppet Enterprise**. The module will fail
+at catalog compilation on open-source Puppet installations.
+</Warning>
+
+Packages must be made available via the
+[puppetlabs-pe_repo](https://forge.puppet.com/puppetlabs/pe_repo) module on the
+PE master. The default `aix_source` is `puppet:///pe_packages`.
+
+To use a mirror of the PE master package serve:
+
+```puppet
+class { 'puppet_agent':
+  package_version => '8.0.0',
+  aix_source      => 'https://my-pe_master-mirror.example.com',
+}
+```
+
+### Package selection by AIX version and Puppet collection
+
+The correct RPM is automatically selected based on the Puppet collection and
+AIX version:
+
+| Puppet collection | AIX version | Package used |
+|---|---|---|
+| `puppet8` | 7.2, 7.3 | `aix-7.2-power` |
+| `puppet7` | 6.1, 7.1, 7.2, 7.3 | `aix-7.1-power` |
+| `puppet6` &lt;= 6.19.1 | 6.1 | `aix-6.1-power` |
+| `puppet6` &gt; 6.19.1 | 7.1, 7.2, 7.3 | `aix-7.1-power` |
+
+<Note>
+Setting `package_version` to `'latest'` is not supported on AIX. Use an
+explicit version string or `'present'`.
+</Note>
+
+  </Tab>
+  <Tab title="RedHat / Fedora">
+
+## RedHat, CentOS, Amazon Linux, and Fedora
+
+The module manages a `yumrepo` resource named `pc_repo` at
+`/etc/yum.repos.d/pc_repo.repo` when `manage_repo` is `true`.
+
+The Puppet GPG signing key is imported from `/etc/pki/rpm-gpg/RPM-GPG-KEY-puppet`
+before any package operations.
+
+### Fedora package manager
+
+Fedora uses yum-compatible metadata, so the `yumrepo` resource type applies
+to all supported Fedora versions. No additional configuration is needed.
+
+### Amazon Linux
+
+The module maps Amazon Linux major versions to their equivalent EL versions for
+repository URL construction:
+
+| Amazon Linux version | Architecture | Maps to |
+|---|---|---|
+| 2 (aarch64) | aarch64 | Amazon 2 |
+| 2 (x86_64) | x86_64 | EL 7 |
+| 2017.x / 2018.x | any | EL 6 |
+| 2023+ | any | Amazon 2023 |
+
+### Proxy settings
+
+See the [Proxy Settings](/guides/proxy-settings) page for the `proxy` and
+`disable_proxy` parameters, which apply to yum-based repositories on
+RedHat-family systems.
+
+### `skip_if_unavailable`
+
+Controls the `skip_if_unavailable` option of the `yumrepo` type. The default
+value is `absent` (the option is not written to the repo file). Set to `true`
+to allow `yum` to continue if the repository is unreachable:
+
+```puppet
+class { 'puppet_agent':
+  package_version     => '8.0.0',
+  skip_if_unavailable => true,
+}
+```
+
+### GPG key and PKI directory
+
+The module creates `/etc/pki` and `/etc/pki/rpm-gpg` unless `manage_pki_dir`
+is `false`. If another module owns `/etc/pki`, set:
+
+```puppet
+class { 'puppet_agent':
+  package_version => '8.0.0',
+  manage_pki_dir  => false,
+}
+```
+
+  </Tab>
+  <Tab title="Debian / Ubuntu">
+
+## Debian and Ubuntu
+
+The module uses the [`puppetlabs-apt`](https://forge.puppet.com/puppetlabs/apt)
+module to manage an APT source named `pc_repo`.
+
+### APT keyring format
+
+The Puppet signing key is distributed as an OpenPGP binary keyring file
+(`puppet-keyring.gpg`) and placed in the APT keyring directory. This is the
+modern `signed-by` format compatible with Debian 12+ and Ubuntu 22.04+.
+
+### Default and custom sources
+
+When not connected to PE, the source defaults to `https://apt.puppet.com`. To
+use a mirror that replicates the `apt.puppet.com` directory structure:
+
+```puppet
+class { 'puppet_agent':
+  package_version => '8.0.0',
+  collection      => 'puppet8',
+  apt_source      => 'https://my-puppet-apt-mirror.example.com',
+}
+```
+
+### PE master authentication
+
+In Puppet Enterprise, agent packages are served by the PE master over HTTPS.
+The module automatically configures APT to present the agent's client
+certificate and key when connecting to the PE master, and adds an APT settings
+file to point the CA certificate at the Puppet SSL CA:
+
+```
+Acquire::https::<pe-master-host>::CaInfo "<ssldir>/certs/ca.pem";
+Acquire::http::proxy::<pe-master-host> DIRECT;
+```
+
+This configuration is written to `/etc/apt/apt.conf.d/90conf-pc_repo`.
+
+  </Tab>
+</Tabs>

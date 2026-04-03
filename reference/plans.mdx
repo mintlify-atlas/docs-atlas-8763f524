@@ -1,0 +1,74 @@
+---
+title: "Plans reference"
+description: "Reference for the puppet_agent::run Bolt plan."
+---
+
+## `puppet_agent::run`
+
+Starts a Puppet agent run on the specified targets. The plan first checks whether the Puppet agent is installed on each target, then runs the agent only on targets where it is present. Targets without an agent return a failing `Result` object rather than causing the whole plan to abort.
+
+<Warning>
+  This plan may cause issues when run in Puppet Enterprise. In PE environments, use the PE orchestrator to trigger agent runs.
+</Warning>
+
+### How it works
+
+1. Runs `puppet_agent::version` against all targets to check whether the agent is installed.
+2. Targets where the version task itself fails return a `Result` with `kind: puppet_agent/agent-version-error`.
+3. Targets where the version task succeeds but returns `version: null` (no agent installed) return a `Result` with `kind: puppet_agent/agent-not-installed` and the message: `"Puppet agent is not installed on the target. Run the puppet_agent::install task on these targets to install the Puppet agent."`
+4. Targets with the agent installed receive a `puppet_agent::run` task invocation with the provided `noop`, `environment`, and `tags` arguments.
+5. All results — version errors, agentless errors, and run results — are merged into a single `ResultSet` so every target has a corresponding result.
+
+### Parameters
+
+<ParamField path="targets" type="TargetSpec" required>
+  The targets on which to start a Puppet agent run. Accepts any value valid for a Bolt `TargetSpec`: a target name, a comma-separated list of target names, a `Target` object, or an array of target names or `Target` objects.
+</ParamField>
+
+<ParamField path="noop" type="Boolean" default="false">
+  When `true`, all Puppet agent runs on the targets will use the `--noop` flag. No changes will be applied to the targets; Puppet will only report what would have changed.
+</ParamField>
+
+<ParamField path="environment" type="Optional[String[1]]" default="undef">
+  The Puppet code environment to use for the agent run. When omitted, each agent uses its locally configured environment.
+</ParamField>
+
+<ParamField path="tags" type="Optional[Variant[String[1],Array[String[1]]]]" default="undef">
+  An optional tag or array of tags passed to the Puppet agent via `--tags`. Only resources with at least one matching tag are applied during the run.
+</ParamField>
+
+### Return value
+
+Returns a `ResultSet` where every target in `targets` has a corresponding `Result`. Targets that do not have an agent installed return a failing `Result` — they do not cause the plan to raise an error.
+
+<ResponseField name="_output" type="string">
+  Human-readable output from the Puppet agent run.
+</ResponseField>
+
+<ResponseField name="exitcode" type="integer">
+  The exit code of the Puppet agent process. `0` indicates success (no changes or noop). `2` indicates changes were applied. Non-zero values other than `2` indicate failure.
+</ResponseField>
+
+<ResponseField name="report" type="object">
+  The Puppet agent run report data, if available.
+</ResponseField>
+
+### Example
+
+```bash
+bolt plan run puppet_agent::run targets=all
+```
+
+```bash
+bolt plan run puppet_agent::run \
+  targets=web_servers \
+  noop=true \
+  environment=staging \
+  tags=apache
+```
+
+```bash
+bolt plan run puppet_agent::run \
+  targets=all \
+  tags='["apache","ntp"]'
+```

@@ -1,0 +1,155 @@
+---
+title: "puppet_agent::run"
+description: "Run the Puppet agent on one or more targets using Bolt. Covers both the task and the puppet_agent::run plan."
+---
+
+The `puppet_agent::run` task and `puppet_agent::run` plan trigger a Puppet agent run on target nodes. The plan adds agent-detection logic on top of the task, making it safe to run against a fleet that may have mixed agent installation states.
+
+<Note>
+  The `puppet_agent::run` task is marked private in the module. It is intended to be called by the `puppet_agent::run` plan rather than invoked directly. Use the plan when running against multiple targets or when you need agent-presence checking.
+</Note>
+
+<Warning>
+  This task and plan may cause problems if run in Puppet Enterprise. PE manages agent runs through its own orchestration layer. Use PE's job system instead of running this task directly against PE-managed nodes.
+</Warning>
+
+## Task: puppet_agent::run
+
+The task runs `puppet agent -t` on a target. It waits for any in-progress agent run to finish before starting a new one, and returns the run report on success.
+
+### Task parameters
+
+<ParamField path="noop" type="Boolean" default="false">
+  Run the Puppet agent with `--noop`. When `true`, Puppet reports what changes it would make without applying them.
+</ParamField>
+
+<ParamField path="environment" type="Optional[String[1]]">
+  The Puppet code environment to use. Passed to the agent as `--environment`. If not specified, the agent uses its configured environment.
+</ParamField>
+
+<ParamField path="tags" type="Optional[Variant[String[1], Array[String[1]]]]">
+  A tag or array of tags passed to the agent as `--tags`. Only resources with matching tags are applied.
+</ParamField>
+
+### Task return value
+
+<ResponseField name="_output" type="string">
+  Combined stdout and stderr output from the `puppet agent -t` run.
+</ResponseField>
+
+<ResponseField name="exitcode" type="integer">
+  The exit code from the Puppet agent process. `0` means no changes, `2` means changes were applied, `4` means failures, `6` means changes and failures.
+</ResponseField>
+
+<ResponseField name="report" type="object">
+  The contents of the last run report parsed from YAML. Contains full resource status, metrics, logs, and run metadata.
+</ResponseField>
+
+### Task examples
+
+Run the agent in no-op mode:
+
+```bash
+bolt task run puppet_agent::run \
+  --targets agent.example.com \
+  noop=true
+```
+
+Run the agent against a specific environment with tag filtering:
+
+```bash
+bolt task run puppet_agent::run \
+  --targets agent.example.com \
+  environment=staging \
+  tags=role::webserver
+```
+
+---
+
+## Plan: puppet_agent::run
+
+The plan wraps the task with agent-detection logic. It first runs `puppet_agent::version` on all targets to identify which have an agent installed, then runs the task only on those targets. Targets without an agent get a descriptive failure result rather than an error.
+
+All targets — whether the version check failed, the agent was absent, or the run completed — are merged into a single `ResultSet` returned by the plan.
+
+### Plan parameters
+
+<ParamField path="targets" type="TargetSpec" required>
+  The targets to run the Puppet agent on. Accepts any Bolt `TargetSpec`: a single target name, a comma-separated list, a group name, or an inventory target.
+</ParamField>
+
+<ParamField path="noop" type="Boolean" default="false">
+  Run the Puppet agent with `--noop` on all targets. When `true`, Puppet reports what changes it would make without applying them.
+</ParamField>
+
+<ParamField path="environment" type="Optional[String[1]]">
+  The Puppet code environment to use. Passed through to the `puppet_agent::run` task as `--environment`.
+</ParamField>
+
+<ParamField path="tags" type="Optional[Variant[String[1], Array[String[1]]]]">
+  A tag or array of tags passed through to the `puppet_agent::run` task as `--tags`.
+</ParamField>
+
+### Plan return value
+
+Returns a `ResultSet` where every target in the input has a corresponding `Result`.
+
+<ResponseField name="_output" type="string">
+  Combined stdout and stderr from the agent run. Present on targets where the agent ran successfully.
+</ResponseField>
+
+<ResponseField name="exitcode" type="integer">
+  The Puppet agent exit code. Present on targets where the agent ran.
+</ResponseField>
+
+<ResponseField name="report" type="object">
+  The parsed last run report. Present on targets where the agent ran and the report was detected.
+</ResponseField>
+
+Targets that fail the version check or have no agent installed will have a failing `Result` with a descriptive error message rather than these fields.
+
+### Plan examples
+
+Run the agent across a group of targets:
+
+```bash
+bolt plan run puppet_agent::run --targets webservers
+```
+
+Run in no-op mode across multiple targets:
+
+```bash
+bolt plan run puppet_agent::run \
+  --targets web1.example.com,web2.example.com,web3.example.com \
+  noop=true
+```
+
+Run against an environment with tag filtering:
+
+```bash
+bolt plan run puppet_agent::run \
+  --targets production_nodes \
+  environment=production \
+  tags=role::appserver
+```
+
+### Plan source
+
+```puppet
+plan puppet_agent::run (
+  TargetSpec $targets,
+  Boolean $noop = false,
+  Optional[String[1]] $environment = undef,
+  Optional[Variant[String[1],Array[String[1]]]] $tags = undef
+) {
+  $version_results = run_task(
+    'puppet_agent::version',
+    $targets,
+    'Check for Puppet agent',
+    '_catch_errors' => true
+  )
+
+  # ...filters targets by agent presence, then runs the agent
+  # on targets that have it installed, returning a merged ResultSet
+}
+```

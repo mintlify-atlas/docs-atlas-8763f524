@@ -1,0 +1,43 @@
+---
+title: "Tasks & Plans Overview"
+description: "Run Puppet agent tasks remotely with Puppet Bolt. Install agents, check versions, run the agent, and compare Facter output — no Puppet master required."
+---
+
+The `puppet_agent` module ships with Bolt tasks and a plan that let you manage agents directly from Bolt, without applying a Puppet catalog. Use these tasks to bootstrap agents on new nodes, verify installed versions, trigger runs, and diagnose Facter output differences.
+
+<Note>
+  The `puppet_agent::install_shell` task requires the `facts::bash` implementation from the [facts](https://forge.puppet.com/puppetlabs/facts) module. Both the `puppet_agent` and `facts` modules are packaged with Bolt. For use outside of Bolt, install the `facts` module to the same `modules` directory as `puppet_agent`.
+</Note>
+
+## Available tasks
+
+| Task | Description |
+|------|-------------|
+| `puppet_agent::install` | Install the puppet-agent package on a target |
+| `puppet_agent::version` | Get the installed puppet-agent version |
+| `puppet_agent::run` | Run the Puppet agent on a target |
+| `puppet_agent::facts_diff` | Compare Facter 3 vs Facter 4 outputs using `puppet facts diff` |
+| `puppet_agent::delete_local_filebucket` | Remove the local filebucket cache |
+
+## Available plans
+
+| Plan | Description |
+|------|-------------|
+| `puppet_agent::run` | Run the Puppet agent across multiple targets, checking for agent presence first and returning a merged `ResultSet` |
+
+## Task pages
+
+<CardGroup cols={2}>
+  <Card title="puppet_agent::install" icon="download" href="/tasks/install">
+    Install the puppet-agent package on Linux, macOS, and Windows targets. Supports version pinning, custom sources, and authenticated repositories.
+  </Card>
+  <Card title="puppet_agent::version" icon="tag" href="/tasks/version">
+    Check the version of the puppet-agent package currently installed on a target. Returns version string and detection source.
+  </Card>
+  <Card title="puppet_agent::run" icon="play" href="/tasks/run">
+    Run the Puppet agent on a target. Covers both the task and the `puppet_agent::run` plan, which handles agent detection across a fleet.
+  </Card>
+  <Card title="puppet_agent::facts_diff" icon="code-compare" href="/tasks/facts-diff">
+    Execute `puppet facts diff` to compare Facter 3 and Facter 4 outputs. Also covers the `puppet_agent::delete_local_filebucket` task.
+  </Card>
+</CardGroup>

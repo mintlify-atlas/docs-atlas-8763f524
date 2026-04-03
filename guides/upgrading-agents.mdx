@@ -1,0 +1,181 @@
+---
+title: "Upgrading Agents"
+description: "Platform-specific behavior, parameters, and known issues when upgrading puppet-agent with the puppet_agent module."
+---
+
+The `puppet_agent` module handles upgrades differently depending on the target operating system. Understanding the platform-specific behavior helps you tune timeouts and avoid common pitfalls before rolling out upgrades at scale.
+
+## Platform-specific upgrade behavior
+
+<Tabs>
+  <Tab title="Linux / *NIX">
+    On most \*NIX platforms (Linux, AIX, Solaris 11), the module ends the current Puppet run immediately after the `puppet-agent` package is upgraded. This prevents unexpected behavior that can occur when already-loaded Ruby code interacts with newer code from the upgraded package.
+
+    **If Puppet is running as a daemon**, it automatically starts a new agent run after the upgrade finishes. No manual intervention is required.
+
+    The end-of-run is implemented via the `puppet_agent_end_run` custom resource type, which is notified by the `package` resource on upgrade:
+
+    ```puppet
+    package { $puppet_agent::package_name:
+      ensure => $_package_version,
+      notify => Puppet_agent_end_run[$_aio_package_version],
+    }
+    puppet_agent_end_run { $_aio_package_version: }
+    ```
+
+    <Note>
+      On Solaris 11, services are **not** automatically restarted by the module (`service_names` defaults to `[]`). The Solaris 11 installer uses a custom script that manages this itself.
+    </Note>
+  </Tab>
+  <Tab title="Windows">
+    On Windows, the upgrade is handled by a background PowerShell installer script (`install_puppet.ps1`) launched as a detached process. This means the current Puppet run continues and exits normally while the MSI installation proceeds in the background.
+
+    The installer script:
+    - Waits for the PXP agent to exit before starting the MSI (configurable via `wait_for_pxp_agent_exit`).
+    - Waits for the current Puppet agent run to finish before starting the MSI (configurable via `wait_for_puppet_run`).
+    - Runs `msiexec` with the computed install arguments.
+    - Fixes inheritable SYSTEM permissions on the Puppet client data directory after installation (`icacls`).
+
+    The MSI log file path follows the pattern `puppet-<timestamp>-installer.log` and its location is printed to the Puppet run output as a `notice`.
+  </Tab>
+</Tabs>
+
+## Windows-specific parameters
+
+### `wait_for_pxp_agent_exit`
+
+Defines how long (in milliseconds) the installer script waits for the PXP agent process to exit before proceeding with the MSI installation. The default is **2 minutes (120000 ms)**.
+
+<Warning>
+  If the PXP agent does not exit within this window, the MSI installation may fail due to file locks on agent binaries.
+</Warning>
+
+```puppet
+class { 'puppet_agent':
+  collection             => 'puppet8',
+  package_version        => '8.10.0',
+  wait_for_pxp_agent_exit => 480000,  # 8 minutes
+}
+```
+
+### `wait_for_puppet_run`
+
+Defines how long (in milliseconds) the installer script waits for the current Puppet agent run to finish before starting the MSI installation. The default is **2 minutes (120000 ms)**.
+
+```puppet
+class { 'puppet_agent':
+  collection           => 'puppet8',
+  package_version      => '8.10.0',
+  wait_for_puppet_run  => 480000,  # 8 minutes
+}
+```
+
+### `msi_move_locked_files`
+
+When set to `true`, the module moves files that are known to cause file locks prior to installation. This was needed for upgrades from Puppet 5 prior to 5.5.17 or Puppet 6 prior to 6.8.0. It defaults to `false`.
+
+<Warning>
+  If `msi_move_locked_files` is set to `true` while upgrading to Puppet 5 >= 5.5.17 or Puppet 6 >= 6.8.0, Puppet can enter a state where `puppet --version` reports the old version while the Windows package manager reports the new version. To recover, add `ADDLOCAL=ALL` to `install_options`:
+
+  ```puppet
+  class { 'puppet_agent':
+    collection             => 'puppet8',
+    package_version        => '8.10.0',
+    msi_move_locked_files  => true,
+    install_options        => ['REINSTALLMODE="amus"', 'ADDLOCAL=ALL'],
+  }
+  ```
+</Warning>
+
+```puppet
+class { 'puppet_agent':
+  collection            => 'puppet8',
+  package_version       => '8.10.0',
+  msi_move_locked_files => true,
+}
+```
+
+### `install_options`
+
+An array of additional MSI properties to pass to the installer. Each element can be a string or a hash. The default for Windows is `REINSTALLMODE="amus"` when no options are provided.
+
+<Note>
+  File paths inside `install_options` must use **backslashes**. Forward slashes are not automatically converted for install options the way they are in Puppet `file` resources. Backslashes in double-quoted strings must be escaped; in single-quoted strings they can be escaped.
+</Note>
+
+**Enable the Windows long path limit removal** (requires Windows 10 1607 or later; requires Puppet >= 6.25.0 / 7.10.0):
+
+```puppet
+class { 'puppet_agent':
+  collection      => 'puppet8',
+  package_version => '8.10.0',
+  install_options => ['ENABLE_LONG_PATHS=true'],
+}
+```
+
+**Set a domain user account for the Puppet agent service:**
+
+```puppet
+class { 'puppet_agent':
+  collection      => 'puppet8',
+  package_version => '8.10.0',
+  install_options => [
+    'PUPPET_AGENT_ACCOUNT_DOMAIN=ExampleCorp',
+    'PUPPET_AGENT_ACCOUNT_USER=bob',
+    'PUPPET_AGENT_ACCOUNT_PASSWORD=password',
+  ],
+}
+```
+
+**Use a Group Managed Service Account (gMSA)** — specify only the domain and user; no password is required:
+
+```puppet
+class { 'puppet_agent':
+  collection      => 'puppet8',
+  package_version => '8.10.0',
+  install_options => [
+    'PUPPET_AGENT_ACCOUNT_DOMAIN=ExampleCorp',
+    'PUPPET_AGENT_ACCOUNT_USER=PuppetgMSA$',
+  ],
+}
+```
+
+The full list of supported MSI properties is documented in the [Puppet agent MSI properties reference](https://puppet.com/docs/puppet/latest/install_agents.html#msi_properties).
+
+### `install_dir`
+
+Specifies a custom installation directory for the Puppet agent on Windows. The path must use **backslashes** and must be an absolute path.
+
+<Note>
+  `install_dir` only takes effect when **upgrading to a new version**. It does not trigger re-installation of the same version to a different directory.
+</Note>
+
+```puppet
+class { 'puppet_agent':
+  collection      => 'puppet8',
+  package_version => '8.10.0',
+  install_dir     => 'D:\Program Files\Puppet Labs',
+}
+```
+
+## Known issues
+
+### Windows MSI log file
+
+MSI installation failures do not produce an error in the Puppet run output. If the install fails, `puppet_agent` continues to be applied on subsequent runs. To diagnose a failure, inspect the MSI log file. Its path is printed as a `notice` during the Puppet run and follows the pattern:
+
+```
+puppet-<timestamp>-installer.log
+```
+
+The log file is written to the system's temp directory (`%TEMP%`).
+
+### Upgrade PID file
+
+While a Windows upgrade is in progress, the installer creates a PID file to indicate the upgrade is running:
+
+```
+<Drive>:\ProgramData\PuppetLabs\puppet\cache\state\puppet_agent_upgrade.pid
+```
+
+The PID file also contains the process ID of the upgrade so you can track the process. When running `puppet agent -t` interactively in a console window, **leave the console open** until the upgrade completes before issuing any further `puppet` commands.

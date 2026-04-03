@@ -1,0 +1,55 @@
+---
+title: "puppet_agent::version"
+description: "Check the version of the puppet-agent package installed on a target using Puppet Bolt."
+---
+
+The `puppet_agent::version` task checks what version of the puppet-agent package is installed on a target. It returns nothing if no agent is present.
+
+This task has no required parameters. Run it as a pre-flight check before installing or upgrading, or to verify a deployment completed successfully.
+
+## Parameters
+
+This task accepts no parameters.
+
+## Return value
+
+<ResponseField name="version" type="string">
+  The version string of the installed puppet-agent package (for example, `"8.10.0"`). Returns `null` if no agent is installed.
+</ResponseField>
+
+<ResponseField name="source" type="string">
+  How the version was detected. For example, `"puppet --version"` or the path to the `VERSION` file read.
+</ResponseField>
+
+## Example
+
+```bash
+bolt task run puppet_agent::version --targets agent.example.com
+```
+
+Example output:
+
+```json
+{
+  "version": "8.10.0",
+  "source": "/opt/puppetlabs/puppet/VERSION"
+}
+```
+
+If no agent is installed, the task returns successfully with `version` set to `null`:
+
+```json
+{
+  "version": null,
+  "source": null
+}
+```
+
+## Implementation notes
+
+The task has two implementations:
+
+- **`version_shell.sh`** — Used on Unix/Linux/macOS targets with a `shell` feature.
+- **`version_powershell.ps1`** — Used on Windows targets with a `powershell` feature.
+
+The `puppet_agent::run` plan uses this task internally to determine which targets have an agent installed before attempting a run.

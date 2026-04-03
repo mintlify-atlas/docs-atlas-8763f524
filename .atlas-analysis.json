@@ -1,0 +1,109 @@
+{
+  "projectType": "infrastructure",
+  "projectName": "puppet_agent",
+  "projectDescription": "A Puppet module for installing, upgrading, and managing Puppet agents across Linux, Windows, macOS, AIX, and Solaris platforms.",
+  "theme": "aspen",
+  "primaryColor": "#FF6600",
+  "lightColor": null,
+  "darkColor": null,
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "quickstart",
+              "requirements"
+            ]
+          },
+          {
+            "group": "Installation & Upgrade",
+            "pages": [
+              "guides/basic-installation",
+              "guides/upgrading-agents",
+              "guides/package-sources",
+              "guides/puppet-enterprise"
+            ]
+          },
+          {
+            "group": "Configuration",
+            "pages": [
+              "guides/configuration",
+              "guides/platform-specific",
+              "guides/proxy-settings"
+            ]
+          },
+          {
+            "group": "Bolt Tasks & Plans",
+            "pages": [
+              "tasks/overview",
+              "tasks/install",
+              "tasks/version",
+              "tasks/run",
+              "tasks/facts-diff"
+            ]
+          },
+          {
+            "group": "Development",
+            "pages": [
+              "development/contributing",
+              "development/testing",
+              "development/limitations"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "Reference",
+        "groups": [
+          {
+            "group": "Class Reference",
+            "pages": [
+              "reference/puppet-agent-class",
+              "reference/parameters"
+            ]
+          },
+          {
+            "group": "Tasks Reference",
+            "pages": [
+              "reference/tasks",
+              "reference/plans"
+            ]
+          },
+          {
+            "group": "Types & Functions",
+            "pages": [
+              "reference/data-types",
+              "reference/functions"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Install and upgrade Puppet agents across Linux, Windows, macOS, AIX, and Solaris",
+    "Manage Puppet agent configuration via puppet.conf",
+    "Support for Puppet Enterprise (PE) and open-source Puppet",
+    "Bolt tasks for remote agent installation, version checks, and agent runs",
+    "Flexible package source configuration including mirrors and absolute paths",
+    "Auto-versioning to match agent version with Puppet master",
+    "Cross-platform support for 15+ operating systems"
+  ],
+  "publicApiSurface": [
+    "class puppet_agent",
+    "puppet_agent::configure",
+    "task puppet_agent::install",
+    "task puppet_agent::version",
+    "task puppet_agent::run",
+    "task puppet_agent::facts_diff",
+    "task puppet_agent::delete_local_filebucket",
+    "plan puppet_agent::run",
+    "type Puppet_agent::Config",
+    "type Puppet_agent::Config_setting",
+    "type Puppet_agent::Arch"
+  ]
+}

@@ -1,80 +1,146 @@
 ---
-title: "Quickstart"
-description: "Start building awesome documentation in minutes"
+title: "Quick start"
+description: "Install the puppetlabs-puppet_agent module and upgrade your first Puppet agent."
 ---
 
-## Get started in three steps
+This guide walks you through installing the module from the Puppet Forge and using it to upgrade a Puppet agent to a specific version.
 
-Get your documentation site running locally and make your first customization.
+<Note>
+  Your agents must be running Puppet 6 or later before you can use this module to upgrade them. They must already be pointed at a Puppet Server running version 6 or greater and successfully applying catalogs.
+</Note>
 
-### Step 1: Set up your local environment
+## Before you begin
 
-<AccordionGroup>
-  <Accordion icon="copy" title="Clone your docs locally">
-    During the onboarding process, you created a GitHub repository with your docs content if you didn't already have one. You can find a link to this repository in your [dashboard](https://dashboard.mintlify.com).
-    
-    To clone the repository locally so that you can make and preview changes to your docs, follow the [Cloning a repository](https://docs.github.com/en/repositories/creating-and-managing-repositories/cloning-a-repository) guide in the GitHub docs.
-  </Accordion>
-  <Accordion icon="rectangle-terminal" title="Start the preview server">
-    1. Install the Mintlify CLI: `npm i -g mint`
-    2. Navigate to your docs directory and run: `mint dev`
-    3. Open `http://localhost:3000` to see your docs live!
-    
-    <Tip>Your preview updates automatically as you edit files.</Tip>
-  </Accordion>
-</AccordionGroup>
+- A working Puppet primary server running Puppet 7 or 8
+- At least one agent node running Puppet 6 or later
+- Access to run `puppet module install` on the primary server
 
-### Step 2: Deploy your changes
+## Install and apply the module
 
-<AccordionGroup>
-  <Accordion icon="github" title="Install our GitHub app">
-    Install the Mintlify GitHub app from your [dashboard](https://dashboard.mintlify.com/settings/organization/github-app).
-    
-    Our GitHub app automatically deploys your changes to your docs site, so you don't need to manage deployments yourself.
-</Accordion>
-<Accordion icon="palette" title="Update your site name and colors">
-    For a first change, let's update the name and colors of your docs site.
+<Steps>
+  <Step title="Install the module">
+    On your Puppet primary server, install `puppetlabs-puppet_agent` from the Forge:
 
-    1. Open `docs.json` in your editor.
-    2. Change the `"name"` field to your project name.
-    3. Update the `"colors"` to match your brand.
-    4. Save and see your changes instantly at `http://localhost:3000`.
+    ```bash
+    puppet module install puppetlabs-puppet_agent
+    ```
 
-    <Tip>Try changing the primary color to see an immediate difference!</Tip>
-  </Accordion>
-</AccordionGroup>
+    This installs the module and all of its dependencies (`puppetlabs-stdlib`, `puppetlabs-inifile`, `puppetlabs-apt`, `puppetlabs-facts`, and `puppetlabs-powershell`) into your module path.
+  </Step>
 
-### Step 3: Go live
+  <Step title="Add the class to a node">
+    Declare the `puppet_agent` class for the nodes you want to upgrade. Specify both the target `package_version` and the `collection` you want to track. The `collection` parameter is required for installations not connected to Puppet Enterprise.
 
-<Accordion icon="rocket" title="Publish your docs">
-  1. Commit and push your changes.
-  2. Your docs will update and be live in moments!
-</Accordion>
+    <CodeGroup>
+
+    ```puppet Class declaration
+    class { 'puppet_agent':
+      package_version => '8.10.0',
+      collection      => 'puppet8',
+    }
+    ```
+
+    ```yaml Hiera
+    puppet_agent::package_version: '8.10.0'
+    puppet_agent::collection: 'puppet8'
+    ```
+
+    </CodeGroup>
+
+    The module configures the correct package repository, installs the specified `puppet-agent` package, and removes the previous Puppet installation.
+  </Step>
+
+  <Step title="Run the Puppet agent">
+    On the target node, trigger a Puppet agent run to apply the catalog:
+
+    ```bash
+    puppet agent -t
+    ```
+
+    On most Linux, AIX, and Solaris 11 platforms the run ends after the upgrade finishes. This is expected — if the agent is running as a daemon it automatically starts a new run after the upgrade completes.
+
+    <Note>
+      On Windows, do not close the console while the upgrade is in progress. An upgrade PID file is written to `Drive:\ProgramData\PuppetLabs\puppet\cache\state\puppet_agent_upgrade.pid` while the upgrade runs.
+    </Note>
+  </Step>
+
+  <Step title="Verify the upgrade">
+    Confirm the installed version on the agent node:
+
+    ```bash
+    puppet --version
+    ```
+
+    You can also check the `aio_agent_version` fact:
+
+    ```bash
+    puppet facts | grep aio_agent_version
+    ```
+
+    Or use the `puppet_agent::version` Bolt task to check remotely without an agent run:
+
+    ```bash
+    bolt task run puppet_agent::version --targets <node>
+    ```
+
+    The task returns the installed version and how it was detected:
+
+    ```json
+    {
+      "version": "8.10.0",
+      "source": "puppet-agent package"
+    }
+    ```
+  </Step>
+</Steps>
+
+## Auto-versioning
+
+Instead of pinning a specific `package_version`, you can set it to `'auto'` to always match the version running on the compiling primary server. This means you don't need to update `package_version` in your code each time you upgrade the primary server.
+
+<CodeGroup>
+
+```puppet Class declaration
+class { 'puppet_agent':
+  package_version => 'auto',
+  collection      => 'puppet8',
+}
+```
+
+```yaml Hiera
+puppet_agent::package_version: 'auto'
+puppet_agent::collection: 'puppet8'
+```
+
+</CodeGroup>
+
+<Tip>
+  `package_version => 'auto'` is not supported on Windows, Solaris, AIX, or macOS. On those platforms you must specify an explicit version or use `'present'` to ensure the package exists without controlling the version.
+</Tip>
+
+## What the module manages
+
+When you declare the `puppet_agent` class, the module:
+
+- Configures the official Puppet package repository (on systems that support repositories)
+- Migrates configuration required by Puppet to the new locations used by `puppet-agent`
+- Installs the `puppet-agent` package, removing the previous Puppet installation
+- Removes deprecated settings from `puppet.conf`
+- Ensures the `puppet` service is running after the upgrade (on non-PE, non-Windows platforms)
 
 ## Next steps
 
-Now that you have your docs running, explore these key features:
-
 <CardGroup cols={2}>
-
-<Card title="Write Content" icon="pen-to-square" href="/essentials/markdown">
-  Learn MDX syntax and start writing your documentation.
-</Card>
-
-<Card title="Customize style" icon="palette" href="/essentials/settings">
-  Make your docs match your brand perfectly.
-</Card>
-
-<Card title="Add code examples" icon="square-code" href="/essentials/code">
-  Include syntax-highlighted code blocks.
-</Card>
-
-<Card title="API documentation" icon="code" href="/api-reference/introduction">
-  Auto-generate API docs from OpenAPI specs.
-</Card>
-
+  <Card title="Requirements" icon="list-check" href="/requirements">
+    Supported operating systems, Puppet versions, and module dependencies
+  </Card>
+  <Card title="Installation & upgrade" icon="arrow-up-from-bracket" href="/guides/basic-installation">
+    Advanced sourcing options including mirrors, absolute paths, and PE master configuration
+  </Card>
+  <Card title="Configuration" icon="sliders" href="/guides/configuration">
+    Manage `puppet.conf` settings with the `config` parameter
+  </Card>
+  <Card title="Bolt tasks & plans" icon="bolt" href="/tasks/overview">
+    Install and manage agents remotely without a Puppet primary server
+  </Card>
 </CardGroup>
-
-<Note>
-  **Need help?** See our [full documentation](https://mintlify.com/docs) or join our [community](https://mintlify.com/community).
-</Note>

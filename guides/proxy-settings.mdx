@@ -1,0 +1,84 @@
+---
+title: "Proxy Settings"
+description: "Configure proxy behavior for Puppet agent package repositories on RedHat-based systems."
+---
+
+The `puppet_agent` module provides two parameters for controlling proxy
+configuration on yum-based repositories: `proxy` and `disable_proxy`.
+
+<Note>
+Proxy configuration through these parameters is currently supported only on
+**RedHat-based operating systems** (RedHat, CentOS, Amazon Linux, Fedora).
+These parameters have no effect on Debian, SUSE, Solaris, AIX, macOS, or
+Windows platforms.
+</Note>
+
+## `proxy`
+
+Sets the proxy URL for the `pc_repo` yum repository. The value is passed
+directly to the `proxy` field of the `yumrepo` resource:
+
+```puppet
+class { 'puppet_agent':
+  package_version => '8.0.0',
+  proxy           => 'http://myrepo-proxy.example.com',
+}
+```
+
+This is useful when agents in a DMZ or restricted network segment must go
+through a proxy to reach the Puppet package repository served by the PE master
+or `yum.puppet.com`.
+
+## `disable_proxy`
+
+When set to `true`, the repository is configured with `proxy=_none_`, which
+explicitly instructs yum to bypass any system-wide proxy settings for this
+repository:
+
+```puppet
+class { 'puppet_agent':
+  package_version => '8.0.0',
+  disable_proxy   => true,
+}
+```
+
+The two parameters are mutually exclusive in effect: `disable_proxy => true`
+takes precedence and sets the proxy field to the special `_none_` value,
+regardless of what `proxy` is set to. The logic inside the module is:
+
+```puppet
+$_proxy = $puppet_agent::disable_proxy ? {
+  true    => '_none_',
+  default => $puppet_agent::proxy,
+}
+```
+
+This means `_none_` is only written when `disable_proxy` is explicitly `true`.
+When both parameters are at their defaults (`disable_proxy => false`,
+`proxy => undef`), no `proxy` field is written to the repo file and yum uses
+the system default proxy behavior.
+
+## `skip_if_unavailable`
+
+For yum-based repositories, the `skip_if_unavailable` parameter controls
+whether `yum` continues when the `pc_repo` repository cannot be reached.
+The default value is `absent`, meaning the option is not written to the repo
+file and yum uses its built-in default (fail on unavailable repos).
+
+Set to `true` to allow yum operations to proceed even if the Puppet repository
+is temporarily unreachable:
+
+```puppet
+class { 'puppet_agent':
+  package_version     => '8.0.0',
+  skip_if_unavailable => true,
+}
+```
+
+## Summary of proxy-related parameters
+
+| Parameter | Type | Default | Platform | Effect |
+|---|---|---|---|---|
+| `proxy` | `Optional[String]` | `undef` | RedHat only | Sets proxy URL on the yum repo |
+| `disable_proxy` | `Boolean` | `false` | RedHat only | Sets `proxy=_none_` on the yum repo |
+| `skip_if_unavailable` | `Variant[Boolean, String]` | `'absent'` | RedHat only | Controls `skip_if_unavailable` in the yum repo |

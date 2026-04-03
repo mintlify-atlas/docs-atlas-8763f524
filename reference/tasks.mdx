@@ -1,0 +1,198 @@
+---
+title: "Tasks reference"
+description: "Reference for all Bolt tasks provided by the puppet_agent module."
+---
+
+The `puppet_agent` module ships nine Bolt tasks for managing the Puppet agent without a Puppet run. Tasks that have shell and PowerShell implementations share the same parameter set; the correct implementation is selected automatically by Bolt based on the target's transport.
+
+## Task summary
+
+| Task | Description | Supports noop |
+|---|---|---|
+| `puppet_agent::delete_local_filebucket` | Removes the local filebucket. | No |
+| `puppet_agent::facts_diff` | Runs the Puppet agent facts diff action. | No |
+| `puppet_agent::install` | Installs the Puppet agent package. | Yes |
+| `puppet_agent::install_powershell` | Installs the Puppet agent package (PowerShell implementation). | Yes |
+| `puppet_agent::install_shell` | Installs the Puppet agent package (shell implementation). | Yes |
+| `puppet_agent::run` | Runs the Puppet agent. | No |
+| `puppet_agent::version` | Returns the installed Puppet agent version. | No |
+| `puppet_agent::version_powershell` | Returns the installed version (PowerShell implementation). | No |
+| `puppet_agent::version_shell` | Returns the installed version (shell implementation). | No |
+
+---
+
+## `puppet_agent::delete_local_filebucket`
+
+Removes the local filebucket directory.
+
+**Supports noop:** No
+
+### Parameters
+
+<ParamField path="force" type="Optional[Boolean]">
+  When `true`, ignores nonexistent files and errors (equivalent to `rm -f`). When omitted, the task fails if the filebucket does not exist.
+</ParamField>
+
+---
+
+## `puppet_agent::facts_diff`
+
+Runs the Puppet agent facts diff action to show what fact values have changed.
+
+**Supports noop:** No
+
+### Parameters
+
+<ParamField path="exclude" type="Optional[String]">
+  A regular expression used to exclude specific facts from the diff output. Facts whose names match this regex are omitted from the comparison.
+</ParamField>
+
+---
+
+## `puppet_agent::install`
+
+Installs the Puppet agent package. This task dispatches to either `install_shell.sh` (on targets with a shell transport) or `install_powershell.ps1` (on targets with a PowerShell transport).
+
+**Supports noop:** Yes
+
+### Parameters
+
+<ParamField path="version" type="Optional[String]">
+  The version of `puppet-agent` to install. When omitted and no agent is currently installed, the latest available version in the selected collection is installed.
+</ParamField>
+
+<ParamField path="collection" type="Optional[Enum[...]]">
+  The Puppet collection to install from. Valid values: `puppet7`, `puppet8`, `puppet`, `puppet7-nightly`, `puppet8-nightly`, `puppet-nightly`, `puppetcore7`, `puppetcore8`, `puppetcore8-nightly`. Defaults to `puppet`, which maps to the latest released collection.
+</ParamField>
+
+<ParamField path="absolute_source" type="Optional[String]">
+  The absolute URL or file path to the Puppet agent package. When provided, the task fetches the package from this exact location rather than from a repository.
+</ParamField>
+
+<ParamField path="yum_source" type="Optional[String]">
+  The base URL of a yum repository mirror. Defaults to `yum.puppet.com`.
+</ParamField>
+
+<ParamField path="apt_source" type="Optional[String]">
+  The base URL of an apt repository mirror. Defaults to `apt.puppet.com`.
+</ParamField>
+
+<ParamField path="mac_source" type="Optional[String]">
+  The base URL of a macOS package mirror. Defaults to `downloads.puppet.com`.
+</ParamField>
+
+<ParamField path="windows_source" type="Optional[String]">
+  The base URL of a Windows package mirror. Defaults to `downloads.puppet.com`.
+</ParamField>
+
+<ParamField path="install_options" type="Optional[String]">
+  Additional arguments passed to the Windows MSI installer. Defaults to `REINSTALLMODE="amus"`.
+</ParamField>
+
+<ParamField path="stop_service" type="Optional[Boolean]">
+  When `true`, stops the Puppet agent service after installation completes.
+</ParamField>
+
+<ParamField path="retry" type="Optional[Integer]" default="5">
+  The number of times to retry the download in case of network connectivity failures. Defaults to `5`.
+</ParamField>
+
+<ParamField path="username" type="Optional[String]">
+  The username for downloading from a source location that requires authentication.
+</ParamField>
+
+<ParamField path="password" type="Optional[String]">
+  The password for downloading from a source location that requires authentication. This field is marked sensitive and will not be logged.
+</ParamField>
+
+---
+
+## `puppet_agent::install_powershell`
+
+The PowerShell implementation of the install task. Accepts the same parameters as `puppet_agent::install`, with the following differences for the `password` field:
+
+**Supports noop:** Yes
+
+<ParamField path="username" type="Optional[String[1]]">
+  The username for downloading from a source location that requires authentication. Must be a non-empty string when provided.
+</ParamField>
+
+<ParamField path="password" type="Optional[Sensitive[String[1]]]">
+  The password for downloading from a source location that requires authentication. Typed as `Sensitive` to prevent the value from appearing in Bolt logs or output. Must be a non-empty string when provided.
+</ParamField>
+
+All other parameters are identical to [`puppet_agent::install`](#puppet_agentinstall).
+
+---
+
+## `puppet_agent::install_shell`
+
+The shell implementation of the install task. Accepts the same parameters as `puppet_agent::install`, with the following differences for the `password` field:
+
+**Supports noop:** Yes
+
+<ParamField path="username" type="Optional[String[1]]">
+  The username for downloading from a source location that requires authentication. Must be a non-empty string when provided.
+</ParamField>
+
+<ParamField path="password" type="Optional[Sensitive[String[1]]]">
+  The password for downloading from a source location that requires authentication. Typed as `Sensitive` to prevent the value from appearing in Bolt logs or output. Must be a non-empty string when provided.
+</ParamField>
+
+All other parameters are identical to [`puppet_agent::install`](#puppet_agentinstall).
+
+---
+
+## `puppet_agent::run`
+
+Runs the Puppet agent on target nodes. This task is marked private in the module and is intended to be invoked by the `puppet_agent::run` plan, not called directly.
+
+<Warning>
+  This task may cause problems when run in Puppet Enterprise. Use the `puppet_agent::run` plan instead. The plan includes agent-presence detection and PE compatibility guidance.
+</Warning>
+
+**Supports noop:** No (the task itself does not support Bolt noop, but the `noop` parameter controls whether the Puppet run uses `--noop`)
+
+### Parameters
+
+<ParamField path="noop" type="Boolean" default="false">
+  When `true`, runs the Puppet agent with the `--noop` flag so that no changes are applied.
+</ParamField>
+
+<ParamField path="environment" type="Optional[String[1]]">
+  The Puppet code environment to use for this run. When omitted, the agent uses its configured environment.
+</ParamField>
+
+<ParamField path="tags" type="Optional[Variant[String[1],Array[String[1]]]]">
+  A tag or array of tags passed to the Puppet agent via `--tags`. Only resources with matching tags are applied.
+</ParamField>
+
+---
+
+## `puppet_agent::version`
+
+Returns the version of the Puppet agent package currently installed on the target. Returns nothing if the agent is not present.
+
+**Supports noop:** No
+
+**Parameters:** None
+
+---
+
+## `puppet_agent::version_powershell`
+
+The PowerShell implementation of the version task. Returns the installed Puppet agent version. Returns nothing if the agent is not present.
+
+**Supports noop:** No
+
+**Parameters:** None
+
+---
+
+## `puppet_agent::version_shell`
+
+The shell implementation of the version task. Returns the installed Puppet agent version. Returns nothing if the agent is not present.
+
+**Supports noop:** No
+
+**Parameters:** None

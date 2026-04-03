@@ -1,0 +1,109 @@
+---
+title: "Functions"
+description: "Reference for the Puppet functions defined by the puppet_agent module."
+---
+
+The `puppet_agent` module defines four functions. These are internal functions used by the module's manifests and are not intended for direct use in user-written Puppet code.
+
+---
+
+## `any_resources_of_type`
+
+**API:** Ruby 4.x
+
+Determines whether any `Puppet::Parser::Resource` instances of a given resource type exist in the current catalog. Used internally by `puppet_agent` to check, for example, whether any remote filebuckets are configured before an upgrade.
+
+### Signature
+
+```ruby
+any_resources_of_type(String $resource_type, Optional[Hash] $parameters): Boolean
+```
+
+### Parameters
+
+<ParamField path="resource_type" type="String" required>
+  The resource type to search for in the catalog. The comparison is case-insensitive.
+</ParamField>
+
+<ParamField path="parameters" type="Optional[Hash[Any, Any]]">
+  An optional hash of parameter name-value pairs. When provided, only resources whose parameters match all supplied key-value pairs are counted. A resource must match every supplied key-value pair to be considered a match.
+</ParamField>
+
+### Return value
+
+Returns `Boolean`. Returns `true` if at least one resource of `resource_type` (optionally matching `parameters`) exists in the catalog; `false` otherwise.
+
+### Example (internal usage)
+
+```puppet
+# Check whether any remote filebuckets are configured
+if any_resources_of_type('filebucket', { path => false }) {
+  # ...
+}
+```
+
+---
+
+## `uri_host_from_string`
+
+**API:** Ruby 3.x
+
+Parses a string and returns the host portion of the URI it contains.
+
+### Signature
+
+```ruby
+uri_host_from_string(): Any
+```
+
+### Return value
+
+Returns the URI host extracted from the input string.
+
+<Note>
+  This is an internal function used by the module's OS-family classes when constructing package source URIs. It is not intended for use outside the module.
+</Note>
+
+---
+
+## `windows_msi_installargs`
+
+**API:** Ruby 3.x
+
+Converts the `$install_options` array into a single string suitable for passing to `msiexec`. Used internally by the Windows install path.
+
+### Signature
+
+```ruby
+windows_msi_installargs(): String
+```
+
+### Return value
+
+Returns a `String` containing the `$install_options` parameter formatted as arguments for an `msiexec` command invocation.
+
+<Note>
+  This is an internal function used by the Windows install class. It is not intended for use outside the module.
+</Note>
+
+---
+
+## `windows_native_path`
+
+**API:** Ruby 3.x
+
+Converts a path string to a Windows native path (backslash-separated). Used internally when constructing paths for Windows targets.
+
+### Signature
+
+```ruby
+windows_native_path(): Any
+```
+
+### Return value
+
+Returns the input path converted to a Windows native path using backslashes as directory separators.
+
+<Note>
+  This is an internal function used by the Windows install class. It is not intended for use outside the module.
+</Note>

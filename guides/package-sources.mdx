@@ -1,0 +1,164 @@
+---
+title: "Package Sources"
+description: "Configure where the puppet_agent module downloads packages from, including mirrors, pre-staged packages, and alternate PE masters."
+---
+
+By default the `puppet_agent` module downloads packages from the official Puppet public download sites. When those sites are not reachable — or when you want to use internal mirrors or pre-staged packages — you can override the source locations with the parameters described on this page.
+
+## Platform source parameters
+
+Each platform family has its own source parameter that sets the **base URL** for package downloads. The directory structure under each URL must match the structure of the corresponding official Puppet download site.
+
+### `yum_source`
+
+Base URL for RPM-based Linux distributions (EL, Fedora, Amazon Linux). Mirrors `yum.puppet.com`.
+
+**Default:** `http://yum.puppet.com`
+
+```puppet
+class { 'puppet_agent':
+  collection      => 'puppet8',
+  package_version => '8.10.0',
+  yum_source      => 'https://my-puppet-yum-mirror.example.com',
+}
+```
+
+### `apt_source`
+
+Base URL for Debian-based Linux distributions (Debian, Ubuntu). Mirrors `apt.puppet.com`.
+
+**Default:** `https://apt.puppet.com`
+
+```puppet
+class { 'puppet_agent':
+  collection      => 'puppet8',
+  package_version => '8.10.0',
+  apt_source      => 'https://my-puppet-apt-mirror.example.com',
+}
+```
+
+### `mac_source`
+
+Base URL for macOS packages. Mirrors the macOS portion of `downloads.puppet.com`.
+
+**Default:** `https://downloads.puppet.com`
+
+```puppet
+class { 'puppet_agent':
+  collection      => 'puppet8',
+  package_version => '8.10.0',
+  mac_source      => 'https://my-puppet-downloads-mirror.example.com',
+}
+```
+
+### `windows_source`
+
+Base URL for Windows MSI packages. Mirrors the Windows portion of `downloads.puppet.com`.
+
+**Default:** `https://downloads.puppet.com`
+
+```puppet
+class { 'puppet_agent':
+  collection      => 'puppet8',
+  package_version => '8.10.0',
+  windows_source  => 'https://my-puppet-downloads-mirror.example.com',
+}
+```
+
+### `solaris_source`
+
+Base URL for Solaris packages. Because Solaris is PE-only, packages can only be made available through `puppetlabs-pe_repo`. This means **the mirror must be a copy of a PE master's package serve**.
+
+```puppet
+class { 'puppet_agent':
+  collection      => 'puppet8',
+  package_version => '8.10.0',
+  solaris_source  => 'https://my-pe-master-mirror.example.com',
+}
+```
+
+### `aix_source`
+
+Base URL for AIX packages. Like Solaris, AIX is PE-only and packages must come from a PE master package serve (via `puppetlabs-pe_repo`). **The mirror must replicate a PE master's package serve.**
+
+```puppet
+class { 'puppet_agent':
+  collection      => 'puppet8',
+  package_version => '8.10.0',
+  aix_source      => 'https://my-pe-master-mirror.example.com',
+}
+```
+
+## `absolute_source`
+
+Use `absolute_source` when the package file is already available on the target system — for example, if you are using a network share or have pre-staged the package manually.
+
+<Warning>
+  You must provide the **full path including the package filename**. No path structure or package name is assumed or appended. This means you cannot provide a single `absolute_source` value for two different package types (e.g., both `.rpm` and `.deb` nodes).
+</Warning>
+
+<CodeGroup>
+```puppet Windows
+class { 'puppet_agent':
+  collection      => 'puppet8',
+  package_version => '8.10.0',
+  absolute_source => 'C:/packages/puppet-agent-8.10.0-x64.msi',
+}
+```
+
+```puppet Linux (RPM)
+class { 'puppet_agent':
+  collection      => 'puppet8',
+  package_version => '8.10.0',
+  absolute_source => '/mnt/packages/puppet-agent-8.10.0-1.el9.x86_64.rpm',
+}
+```
+
+```puppet Linux (Debian)
+class { 'puppet_agent':
+  collection      => 'puppet8',
+  package_version => '8.10.0',
+  absolute_source => '/mnt/packages/puppet-agent_8.10.0-1jammy_amd64.deb',
+}
+```
+</CodeGroup>
+
+When `absolute_source` is set on Debian-based platforms, the module uses `dpkg` as the package provider. On RPM-based platforms it uses `rpm`. On Windows it passes the path directly to the MSI installer.
+
+## `use_alternate_sources`
+
+<Warning>
+  **PE installations only.** Setting `use_alternate_sources => true` overrides the PE default behavior of downloading packages from the PE master. Only set this if you explicitly want agents to download from public Puppet download sites (or your mirrors of them) instead of from your PE master. Setting this parameter will also cause `alternate_pe_source` to be ignored.
+</Warning>
+
+When set to `true`, forces all package downloads to come from the platform-specific source parameters (`yum_source`, `apt_source`, `mac_source`, `windows_source`) rather than the PE master's package serve.
+
+```puppet
+class { 'puppet_agent':
+  package_version       => 'auto',
+  use_alternate_sources => true,
+  yum_source            => 'https://my-puppet-yum-mirror.example.com',
+  apt_source            => 'https://my-puppet-apt-mirror.example.com',
+}
+```
+
+## `alternate_pe_source`
+
+Specifies an alternative base URL for the PE package serve. Use this when your packages are served by `puppetlabs-pe_repo` but from a different host than the current PE primary server.
+
+The module appends the standard PE package path structure to this URL:
+
+```
+/packages/<pe_server_version>/<platform_tag>/<package_name>
+```
+
+```puppet
+class { 'puppet_agent':
+  package_version    => 'auto',
+  alternate_pe_source => 'https://alternate-pe-master.example.com:8140',
+}
+```
+
+<Note>
+  `alternate_pe_source` is ignored when `use_alternate_sources` is set to `true`.
+</Note>

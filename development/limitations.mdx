@@ -1,0 +1,70 @@
+---
+title: "Limitations & Known Issues"
+description: "Platform-specific limitations and known issues for the puppetlabs-puppet_agent module, including Windows, macOS, and *NIX platforms."
+---
+
+## Supported platforms
+
+The `puppetlabs-puppet_agent` module (v4.27.0) requires Puppet `>= 7.0.0 < 9.0.0` and supports the following operating systems:
+
+- RedHat, CentOS, OracleLinux, Scientific, AlmaLinux, Rocky
+- Debian, Ubuntu
+- Fedora
+- SLES
+- AmazonLinux
+- Solaris
+- AIX
+- Windows
+- macOS (OSX)
+
+## macOS
+
+Mac OS X / macOS open source packages are not supported in `puppet_agent` module releases prior to **v2.1.0**.
+
+## Known issues
+
+<AccordionGroup>
+  <Accordion title="Windows">
+
+    <Warning>
+      To upgrade the agent by executing `puppet agent -t` interactively in a console, you must leave the console open and wait for the upgrade to finish before attempting to use the `puppet` command again.
+    </Warning>
+
+    **Upgrade PID file**
+
+    During upgrades, the upgrade scripts use a PID file to indicate that an upgrade is in progress. The PID file also contains the process ID of the upgrade if you wish to track the process itself. The PID file is located at:
+
+    ```
+    Drive:\ProgramData\PuppetLabs\puppet\cache\state\puppet_agent_upgrade.pid
+    ```
+
+    **MSI installation failures produce no error**
+
+    MSI installation failures do not produce any error output. If the install fails, `puppet_agent` continues to be applied to the agent. To diagnose the failure, examine the MSI log file. The log file location appears in the debug output from either a `puppet apply` or an agent run; the file name follows the pattern:
+
+    ```
+    puppet-<timestamp>-installer.log
+    ```
+
+    **`msi_move_locked_files` recovery**
+
+    If upgrading from Puppet 5 prior to 5.5.17 or Puppet 6 prior to 6.8.0 to a newer version with `msi_move_locked_files` set to `true`, Puppet can enter a state where `puppet --version` reports the older version (for example, 5.5.16) while the package reported by Windows is the new version (5.5.17). To recover from this state, add `ADDLOCAL=ALL` to `install_options`:
+
+    ```puppet
+    install_options => ['REINSTALLMODE="amus"', 'ADDLOCAL=ALL']
+    ```
+
+  </Accordion>
+
+  <Accordion title="*NIX platforms (Linux, AIX, Solaris)">
+
+    <Warning>
+      Upgrading on most \*NIX platforms (Linux, AIX, Solaris 11) will end the current Puppet run after the puppet-agent upgrade finishes.
+    </Warning>
+
+    This behavior is intentional: it prevents unexpected interactions between already-loaded Ruby code and the newer code that came with the upgrade (or vice versa).
+
+    If Puppet is running as a daemon, it will automatically start a new agent run after the upgrade finishes.
+
+  </Accordion>
+</AccordionGroup>

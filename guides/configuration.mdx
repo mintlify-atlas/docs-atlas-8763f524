@@ -1,0 +1,149 @@
+---
+title: "Agent Configuration"
+description: "Manage puppet.conf settings with the puppet_agent module using the config parameter."
+---
+
+The `puppet_agent` module can enforce settings in `puppet.conf` on managed nodes
+through the `config` parameter. This lets you declare the desired state of agent
+configuration alongside package installation in a single class declaration.
+
+## The `config` parameter
+
+`config` accepts an array of `Puppet_agent::Config` hashes. Each hash identifies
+a `puppet.conf` section, a setting name, and the value to enforce:
+
+```puppet
+class { 'puppet_agent':
+  config => [
+    { section => 'main', setting => 'runinterval', value => '1h' },
+  ],
+}
+```
+
+Each hash must conform to the `Puppet_agent::Config` type alias defined in
+`types/config.pp`:
+
+| Key | Type | Required | Description |
+|---|---|---|---|
+| `section` | `Enum[main, server, agent, user, master]` | Yes | The `puppet.conf` section to write the setting into. |
+| `setting` | `Puppet_agent::Config_setting` | Yes | The setting name. Must be in the allowed list. |
+| `value` | `String` | Conditional | The value to set. Required when `ensure` is `present` or omitted. |
+| `ensure` | `Enum[present, absent]` | No | Defaults to `present`. Set to `absent` to remove the setting. |
+
+<Note>
+Only a predetermined set of settings can be managed through this parameter.
+The full list is defined in the
+[`Puppet_agent::Config_setting`](https://github.com/puppetlabs/puppetlabs-puppet_agent/blob/main/types/config_setting.pp)
+type alias. Attempting to use a setting name not in that enum will cause a
+catalog compilation failure.
+</Note>
+
+## Practical examples
+
+<CodeGroup>
+
+```puppet Set runinterval
+class { 'puppet_agent':
+  package_version => '8.0.0',
+  config          => [
+    { section => 'main', setting => 'runinterval', value => '1h' },
+  ],
+}
+```
+
+```puppet Set server and environment
+class { 'puppet_agent':
+  package_version => '8.0.0',
+  config          => [
+    { section => 'main', setting => 'server',      value => 'puppet.example.com' },
+    { section => 'main', setting => 'environment', value => 'production' },
+  ],
+}
+```
+
+```puppet Mixed present and absent settings
+class { 'puppet_agent':
+  package_version => '8.0.0',
+  config          => [
+    { section => 'main', setting => 'runinterval',  value  => '1h' },
+    { section => 'main', setting => 'environment',  ensure => absent },
+    { section => 'agent', setting => 'noop',        value  => 'false' },
+  ],
+}
+```
+
+</CodeGroup>
+
+### Removing a setting
+
+Set `ensure => absent` on any hash to remove the setting from `puppet.conf`.
+No `value` key is required when removing a setting:
+
+```puppet
+class { 'puppet_agent':
+  config => [
+    { section => 'main', setting => 'environment', ensure => absent },
+  ],
+}
+```
+
+### Multiple sections
+
+Settings can be placed in any of the five valid sections: `main`, `server`,
+`agent`, `user`, or `master`. Use the section that matches the scope the setting
+is intended to apply to:
+
+```puppet
+class { 'puppet_agent':
+  config => [
+    { section => 'main',  setting => 'runinterval', value => '30m' },
+    { section => 'agent', setting => 'report',      value => 'true' },
+    { section => 'agent', setting => 'noop',        value => 'false' },
+  ],
+}
+```
+
+## Service management with `service_names`
+
+The `service_names` parameter controls which services the module starts after
+installation. It accepts an array of service names and defaults to `['puppet']`.
+To prevent any services from being started, pass an empty array:
+
+```puppet
+# Start only the puppet service (default behavior)
+class { 'puppet_agent':
+  package_version => '8.0.0',
+  service_names   => ['puppet'],
+}
+```
+
+```puppet
+# Do not start any services after installation
+class { 'puppet_agent':
+  package_version => '8.0.0',
+  service_names   => [],
+}
+```
+
+<Note>
+On Windows, services are managed directly by the MSI installer and are not
+controlled by the `service_names` parameter. On Puppet Enterprise, the agent
+node group manages services, so this parameter is not used for PE infrastructure
+nodes either.
+</Note>
+
+## PKI directory management with `manage_pki_dir`
+
+On RedHat-based and SUSE systems, the module creates `/etc/pki` and
+`/etc/pki/rpm-gpg` to store the Puppet GPG signing key. The `manage_pki_dir`
+parameter (default: `true`) controls whether the module owns those directories.
+
+Set it to `false` if another module or process in your catalog already manages
+`/etc/pki`:
+
+```puppet
+class { 'puppet_agent':
+  package_version => '8.0.0',
+  manage_pki_dir  => false,
+}
+```

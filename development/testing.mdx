@@ -1,0 +1,137 @@
+---
+title: "Testing"
+description: "How to run and write unit and acceptance tests for the puppetlabs-puppet_agent module using rspec-puppet and beaker."
+---
+
+Prior to committing any changes, ensure the tests pass locally. The module ships with both unit tests (using [rspec-puppet](http://rspec-puppet.com/)) and acceptance tests (using [beaker](https://github.com/puppetlabs/beaker)).
+
+## Prerequisites
+
+The module provides a [`Gemfile`](https://github.com/puppetlabs/puppetlabs-puppet_agent/blob/main/Gemfile) that lists all Ruby gem dependencies needed to build, develop, and test this software. [Bundler](http://bundler.io/) is required to install them.
+
+<Steps>
+  <Step title="Install bundler">
+    If you don't already have bundler, install it:
+
+    ```bash
+    gem install bundler
+    ```
+  </Step>
+  <Step title="Install gem dependencies">
+    From the repository root, install all dependencies:
+
+    ```bash
+    bundle install --path .bundle/gems
+    ```
+
+    <Note>
+      Some systems may require running this command with `sudo`.
+    </Note>
+  </Step>
+  <Step title="Keep gems up to date">
+    If you already have the gems installed, update them to the latest versions allowed by the `Gemfile`:
+
+    ```bash
+    bundle update
+    ```
+  </Step>
+  <Step title="Run the tests">
+    With dependencies installed and up to date, run the unit tests:
+
+    ```bash
+    bundle exec rake spec
+    ```
+
+    See the sections below for running acceptance tests and for writing new tests.
+  </Step>
+</Steps>
+
+## Running tests
+
+### Unit tests
+
+Unit tests use [rspec-puppet](http://rspec-puppet.com/) and run against all directories defined by [puppetlabs_spec_helper](https://github.com/puppetlabs/puppetlabs_spec_helper). rspec tests may have the same dependencies as the module they test; these are defined in [`.fixtures.yml`](https://github.com/puppetlabs/puppetlabs-puppet_agent/blob/main/fixtures.yml) rather than `metadata.json`.
+
+```bash
+bundle exec rake spec
+```
+
+### Acceptance tests
+
+Acceptance tests use [beaker](https://github.com/puppetlabs/beaker) and [beaker-rspec](https://github.com/puppetlabs/beaker-rspec). They spin up a virtual machine under [VirtualBox](https://www.virtualbox.org/), controlled with [Vagrant](http://www.vagrantup.com/), to simulate scripted test scenarios.
+
+**Requirements:** VirtualBox and Vagrant must be installed on your system.
+
+```bash
+bundle exec rake spec_clean && bundle exec rspec spec/acceptance
+```
+
+This downloads a pre-fabricated image configured in the [default node-set](https://github.com/puppetlabs/puppetlabs-puppet_agent/blob/main/spec/acceptance/nodesets/default.yml), installs Puppet, copies the module, installs dependencies per [`spec/spec_helper_acceptance.rb`](https://github.com/puppetlabs/puppetlabs-puppet_agent/blob/main/spec/spec_helper_acceptance.rb), and runs all tests under [`spec/acceptance`](https://github.com/puppetlabs/puppetlabs-puppet_agent/tree/main/spec/acceptance).
+
+## Writing tests
+
+### Unit tests
+
+When writing unit tests for Puppet, [rspec-puppet](http://rspec-puppet.com/) provides helper methods for testing manifests against a catalog — such as `contain_file`, `contain_package`, and `with_params`. Refer to the [rspec-puppet documentation](http://rspec-puppet.com/documentation/) for the full reference.
+
+<CodeGroup>
+
+```puppet Sample manifest
+file { "a test file":
+  ensure => present,
+  path   => "/etc/sample",
+}
+```
+
+```ruby Sample unit test
+it 'does a thing' do
+  expect(subject).to contain_file("a test file").with({:path => "/etc/sample"})
+end
+```
+
+</CodeGroup>
+
+### Acceptance tests
+
+Writing acceptance tests involves [beaker](https://github.com/puppetlabs/beaker) and [beaker-rspec](https://github.com/puppetlabs/beaker-rspec). A common pattern is to:
+
+1. Create a test manifest.
+2. Apply it twice — once to check for failures, once to check for idempotency.
+3. Run expectations against the resulting system state.
+
+More information about beaker and beaker-puppet is available in the [acceptance test directory](https://github.com/puppetlabs/puppetlabs-puppet_agent/tree/master/acceptance).
+
+<CodeGroup>
+
+```puppet Sample acceptance test manifest
+file { 'a test file':
+  ensure  => present,
+  path    => "/etc/sample",
+  content => "test string",
+}
+```
+
+```ruby Sample acceptance test
+it 'does an end-to-end thing' do
+  pp = <<-EOF
+    file { 'a test file':
+      ensure  => present,
+      path    => "/etc/sample",
+      content => "test string",
+    }
+  EOF
+
+  apply_manifest(pp, :catch_failures => true)
+  apply_manifest(pp, :catch_changes  => true)
+end
+
+describe file("/etc/sample") do
+  it { is_expected.to contain "test string" }
+end
+```
+
+</CodeGroup>
+
+<Tip>
+  Apply the manifest with `:catch_failures => true` on the first run to surface any errors, then apply again with `:catch_changes => true` to verify the manifest is idempotent.
+</Tip>

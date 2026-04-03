@@ -1,0 +1,423 @@
+---
+title: "Data types"
+description: "Reference for the Puppet type aliases defined by the puppet_agent module."
+---
+
+The `puppet_agent` module defines three custom Puppet type aliases used to validate parameter values and enforce constraints on what the module is permitted to manage.
+
+---
+
+## `Puppet_agent::Arch`
+
+A pattern-based type alias that matches all architecture strings the module recognises. Used to validate the `arch` parameter of the `puppet_agent` class.
+
+### Definition
+
+```puppet
+type Puppet_agent::Arch = Pattern[
+  /^x86$/,
+  /^x64$/,
+  /^i386$/,
+  /^i86pc$/,
+  /^amd64$/,
+  /^x86_64$/,
+  /^power$/,
+  /^sun4[uv]$/,
+  /^ppc64le$/,
+  /^aarch64$/,
+  /PowerPC_POWER/
+]
+```
+
+### Matched values
+
+| Pattern | Examples |
+|---|---|
+| `x86` | 32-bit x86 |
+| `x64` | 64-bit x86 (Windows convention) |
+| `i386` | 32-bit x86 (Linux convention) |
+| `i86pc` | Solaris 32-bit x86 |
+| `amd64` | 64-bit x86 (Debian convention) |
+| `x86_64` | 64-bit x86 (Red Hat convention) |
+| `power` | IBM POWER (generic) |
+| `sun4u`, `sun4v` | SPARC (Solaris) |
+| `ppc64le` | IBM POWER little-endian |
+| `aarch64` | ARM 64-bit |
+| `PowerPC_POWER` | IBM POWER (AIX convention) |
+
+### Usage
+
+```puppet
+class { 'puppet_agent':
+  arch            => 'x86_64',
+  package_version => '8.9.0',
+}
+```
+
+---
+
+## `Puppet_agent::Config`
+
+A variant type alias that describes a single puppet.conf configuration entry. Used to validate each element in the `config` array parameter of the `puppet_agent` class.
+
+### Definition
+
+```puppet
+type Puppet_agent::Config = Variant[
+  Struct[{
+    section          => Enum[main, server, agent, user, master],
+    setting          => Puppet_agent::Config_setting,
+    value            => String,
+    Optional[ensure] => Enum[present, absent]
+  }],
+  Struct[{
+    section          => Enum[main, server, agent, user, master],
+    setting          => Puppet_agent::Config_setting,
+    Optional[ensure] => Enum[absent]
+  }]
+]
+```
+
+The type is a `Variant` of two struct shapes:
+
+- **With `value`** — used to set or enforce a configuration value. The optional `ensure` key defaults to `present` when omitted.
+- **Without `value`** — used only when `ensure => absent` to remove a setting from `puppet.conf`.
+
+### Keys
+
+| Key | Type | Required | Description |
+|---|---|---|---|
+| `section` | `Enum[main, server, agent, user, master]` | Yes | The `puppet.conf` section in which the setting resides. |
+| `setting` | `Puppet_agent::Config_setting` | Yes | The name of the setting to manage. Must be in the allowed list. |
+| `value` | `String` | Yes (when setting a value) | The value to enforce for the setting. |
+| `ensure` | `Enum[present, absent]` | No | Whether the setting should be `present` (default) or `absent`. |
+
+### Usage
+
+```puppet
+class { 'puppet_agent':
+  package_version => '8.9.0',
+  config          => [
+    # Set a value
+    {
+      section => 'agent',
+      setting => 'runinterval',
+      value   => '1800',
+    },
+    # Set a value and be explicit about ensure
+    {
+      section => 'agent',
+      setting => 'server',
+      value   => 'puppet.example.com',
+      ensure  => 'present',
+    },
+    # Remove a setting
+    {
+      section => 'agent',
+      setting => 'noop',
+      ensure  => 'absent',
+    },
+  ],
+}
+```
+
+---
+
+## `Puppet_agent::Config_setting`
+
+An enumerated list of `puppet.conf` settings that this module is permitted to manage. Any setting not in this list is rejected at catalog compile time.
+
+### Definition
+
+```puppet
+type Puppet_agent::Config_setting = Enum[
+  agent_catalog_run_lockfile,
+  agent_disabled_lockfile,
+  # ... (full list below)
+]
+```
+
+### Allowed settings
+
+<AccordionGroup>
+  <Accordion title="A–C">
+
+| Setting |
+|---|
+| `agent_catalog_run_lockfile` |
+| `agent_disabled_lockfile` |
+| `allow_duplicate_certs` |
+| `allow_pson_serialization` |
+| `always_retry_plugins` |
+| `autoflush` |
+| `autosign` |
+| `basemodulepath` |
+| `binder_config` |
+| `bucketdir` |
+| `ca_fingerprint` |
+| `ca_name` |
+| `ca_port` |
+| `ca_refresh_interval` |
+| `ca_server` |
+| `ca_ttl` |
+| `cacert` |
+| `cacrl` |
+| `cadir` |
+| `cakey` |
+| `capub` |
+| `catalog_cache_terminus` |
+| `catalog_terminus` |
+| `cert_inventory` |
+| `certdir` |
+| `certificate_revocation` |
+| `certname` |
+| `ciphers` |
+| `classfile` |
+| `client_datadir` |
+| `clientbucketdir` |
+| `clientyamldir` |
+| `code` |
+| `codedir` |
+| `color` |
+| `confdir` |
+| `config` |
+| `config_file_name` |
+| `config_version` |
+| `configprint` |
+| `crl_refresh_interval` |
+| `csr_attributes` |
+| `csrdir` |
+
+  </Accordion>
+  <Accordion title="D–H">
+
+| Setting |
+|---|
+| `daemonize` |
+| `data_binding_terminus` |
+| `default_file_terminus` |
+| `default_manifest` |
+| `default_schedules` |
+| `deviceconfdir` |
+| `deviceconfig` |
+| `devicedir` |
+| `diff` |
+| `diff_args` |
+| `digest_algorithm` |
+| `disable_i18n` |
+| `disable_per_environment_manifest` |
+| `disable_warnings` |
+| `dns_alt_names` |
+| `document_all` |
+| `environment` |
+| `environment_data_provider` |
+| `environment_timeout` |
+| `environment_timeout_mode` |
+| `environmentpath` |
+| `evaltrace` |
+| `exclude_unchanged_resources` |
+| `external_nodes` |
+| `fact_name_length_soft_limit` |
+| `fact_value_length_soft_limit` |
+| `facterng` |
+| `factpath` |
+| `facts_terminus` |
+| `fileserverconfig` |
+| `filetimeout` |
+| `forge_authorization` |
+| `freeze_main` |
+| `func3x_check` |
+| `future_features` |
+| `genconfig` |
+| `genmanifest` |
+| `graph` |
+| `graphdir` |
+| `group` |
+| `hiera_config` |
+| `hostcert` |
+| `hostcert_renewal_interval` |
+| `hostcrl` |
+| `hostcsr` |
+| `hostprivkey` |
+| `hostpubkey` |
+| `http_connect_timeout` |
+| `http_debug` |
+| `http_extra_headers` |
+| `http_keepalive_timeout` |
+| `http_proxy_host` |
+| `http_proxy_password` |
+| `http_proxy_port` |
+| `http_proxy_user` |
+| `http_read_timeout` |
+| `http_user_agent` |
+
+  </Accordion>
+  <Accordion title="I–M">
+
+| Setting |
+|---|
+| `ignore_plugin_errors` |
+| `ignoremissingtypes` |
+| `ignoreschedules` |
+| `include_legacy_facts` |
+| `key_type` |
+| `keylength` |
+| `lastrunfile` |
+| `lastrunreport` |
+| `ldapattrs` |
+| `ldapbase` |
+| `ldapclassattrs` |
+| `ldapparentattr` |
+| `ldappassword` |
+| `ldapport` |
+| `ldapserver` |
+| `ldapssl` |
+| `ldapstackedattrs` |
+| `ldapstring` |
+| `ldaptls` |
+| `ldapuser` |
+| `libdir` |
+| `localcacert` |
+| `localedest` |
+| `localesource` |
+| `location_trusted` |
+| `log_level` |
+| `logdest` |
+| `logdir` |
+| `manage_internal_file_permissions` |
+| `manifest` |
+| `masterport` |
+| `max_deprecations` |
+| `max_errors` |
+| `max_warnings` |
+| `maximum_uid` |
+| `maxwaitforcert` |
+| `maxwaitforlock` |
+| `merge_dependency_warnings` |
+| `mkusers` |
+| `module_groups` |
+| `module_repository` |
+| `module_working_dir` |
+| `modulepath` |
+
+  </Accordion>
+  <Accordion title="N–R">
+
+| Setting |
+|---|
+| `name` |
+| `named_curve` |
+| `no_proxy` |
+| `node_cache_terminus` |
+| `node_name` |
+| `node_name_fact` |
+| `node_name_value` |
+| `node_terminus` |
+| `noop` |
+| `number_of_facts_soft_limit` |
+| `onetime` |
+| `passfile` |
+| `path` |
+| `payload_soft_limit` |
+| `pidfile` |
+| `plugindest` |
+| `pluginfactdest` |
+| `pluginfactsource` |
+| `pluginsignore` |
+| `pluginsource` |
+| `pluginsync` |
+| `postrun_command` |
+| `preferred_serialization_format` |
+| `preprocess_deferred` |
+| `prerun_command` |
+| `preview_outputdir` |
+| `priority` |
+| `privatedir` |
+| `privatekeydir` |
+| `profile` |
+| `publicdir` |
+| `publickeydir` |
+| `puppet_trace` |
+| `puppetdlog` |
+| `report` |
+| `report_configured_environmentpath` |
+| `report_include_system_store` |
+| `report_port` |
+| `report_server` |
+| `reportdir` |
+| `reports` |
+| `reporturl` |
+| `requestdir` |
+| `resourcefile` |
+| `rest_authconfig` |
+| `resubmit_facts` |
+| `rich_data` |
+| `route_file` |
+| `rundir` |
+| `runinterval` |
+| `runtimeout` |
+
+  </Accordion>
+  <Accordion title="S–Z">
+
+| Setting |
+|---|
+| `serial` |
+| `server` |
+| `server_datadir` |
+| `server_list` |
+| `serverport` |
+| `settings_catalog` |
+| `show_diff` |
+| `signeddir` |
+| `skip_tags` |
+| `sourceaddress` |
+| `splay` |
+| `splaylimit` |
+| `srv_domain` |
+| `ssl_client_ca_auth` |
+| `ssl_client_header` |
+| `ssl_client_verify_header` |
+| `ssl_lockfile` |
+| `ssl_server_ca_auth` |
+| `ssl_trust_store` |
+| `ssldir` |
+| `statedir` |
+| `statefile` |
+| `statettl` |
+| `static_catalogs` |
+| `storeconfigs` |
+| `storeconfigs_backend` |
+| `strict` |
+| `strict_environment_mode` |
+| `strict_hostname_checking` |
+| `strict_variables` |
+| `summarize` |
+| `supported_checksum_types` |
+| `syslogfacility` |
+| `tags` |
+| `tasks` |
+| `top_level_facts_soft_limit` |
+| `trace` |
+| `transactionstorefile` |
+| `trusted_external_command` |
+| `trusted_oid_mapping_file` |
+| `use_cached_catalog` |
+| `use_last_environment` |
+| `use_srv_records` |
+| `usecacheonfailure` |
+| `user` |
+| `vardir` |
+| `vendormoduledir` |
+| `versioned_environment_dirs` |
+| `waitforcert` |
+| `waitforlock` |
+| `write_catalog_summary` |
+| `yamldir` |
+
+  </Accordion>
+</AccordionGroup>
+
+<Note>
+  Attempting to manage a `puppet.conf` setting not in this list causes a catalog compilation error. If you need to manage a setting not listed here, open an issue or pull request in the [puppetlabs/puppetlabs-puppet_agent](https://github.com/puppetlabs/puppetlabs-puppet_agent) repository.
+</Note>

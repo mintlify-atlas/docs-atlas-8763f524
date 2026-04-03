@@ -1,0 +1,146 @@
+---
+title: "Basic Installation"
+description: "Install the puppetlabs-puppet_agent module and manage the puppet-agent package version on your nodes."
+---
+
+The `puppet_agent` module installs the appropriate official Puppet package repository, migrates configuration to locations used by `puppet-agent`, and installs the `puppet-agent` package — removing the previous Puppet installation in the process.
+
+## What the module affects
+
+<Note>
+  Declaring this class will manage the following on every agent it is applied to:
+
+  - **Puppet, Facter, and Hiera** — the core AIO packages.
+  - **Puppet's SSL directory** and `puppet.conf`.
+  - **Deprecated settings** removed from `puppet.conf` automatically.
+</Note>
+
+## Prerequisites
+
+Your agents must be running a minimum of **Puppet 6** and must already be pointed at a Puppet Server 6 or later, successfully applying catalogs compiled with the Puppet 6 or newer language.
+
+## Installation
+
+<Steps>
+  <Step title="Install the module from the Forge">
+    Run the following command on your Puppet primary server:
+
+    ```bash
+    puppet module install puppetlabs-puppet_agent
+    ```
+  </Step>
+
+  <Step title="Set the collection">
+    For installations not connected to Puppet Enterprise, the `collection` parameter is **required**. It tells the module which Puppet release series to track.
+
+    Supported values include `puppet7`, `puppet8`, and their nightly variants (`puppet7-nightly`, `puppet8-nightly`). Each collection contains the latest agent release in that series — for example, `puppet8` resolves to the most recent Puppet 8 release.
+
+    ```puppet
+    class { 'puppet_agent':
+      collection      => 'puppet8',
+      package_version => '8.10.0',
+    }
+    ```
+  </Step>
+
+  <Step title="Declare the class on your agents">
+    Add the class to the nodes you want to manage. The `package_version` parameter controls exactly which version is installed and how the module behaves.
+
+    See the [package_version modes](#package_version-modes) section below for all available options.
+  </Step>
+</Steps>
+
+## `package_version` modes
+
+The `package_version` parameter accepts four distinct modes.
+
+### Specific version
+
+Pins the node to an exact `puppet-agent` package version. This is the recommended approach for controlled upgrades.
+
+```puppet
+class { 'puppet_agent':
+  collection      => 'puppet8',
+  package_version => '8.10.0',
+}
+```
+
+### `'auto'`
+
+Automatically matches the agent version to the version of the Puppet server the agent is compiling against. The server's version is read from its `VERSION` file (`/opt/puppetlabs/puppet/VERSION` on \*NIX, `%PROGRAMFILES%\Puppet Labs\Puppet\VERSION` on Windows).
+
+Use this mode to keep all agents in sync with the primary server after a server upgrade — no manual `package_version` update required.
+
+```puppet
+class { 'puppet_agent':
+  collection      => 'puppet8',
+  package_version => 'auto',
+}
+```
+
+### `'latest'`
+
+Installs the latest available package from the configured repository. Supported only on platforms that use package repositories: EL, Fedora, Debian, Ubuntu, and SLES.
+
+<Warning>
+  `'latest'` is **not supported** on Windows, macOS (Darwin), Solaris, or AIX. Declaring it on those platforms will cause a catalog compilation failure.
+</Warning>
+
+```puppet
+class { 'puppet_agent':
+  collection      => 'puppet8',
+  package_version => 'latest',
+}
+```
+
+### `'present'`
+
+Ensures the `puppet-agent` package is installed without enforcing a specific version. No upgrade or downgrade is performed if a version is already present.
+
+```puppet
+class { 'puppet_agent':
+  collection      => 'puppet8',
+  package_version => 'present',
+}
+```
+
+## The `collection` parameter
+
+The `collection` parameter specifies which Puppet release series to track. The module uses this value to construct the correct repository URL and select the appropriate packages.
+
+| Value | Series |
+|---|---|
+| `puppet7` | Puppet 7 (stable) |
+| `puppet8` | Puppet 8 (stable) |
+| `puppet7-nightly` | Puppet 7 nightly builds |
+| `puppet8-nightly` | Puppet 8 nightly builds |
+| `puppetcore7` | Puppet Core 7 |
+| `puppetcore8` | Puppet Core 8 |
+
+When connected to a Puppet Enterprise primary server, `collection` is derived automatically from the PE version and does not need to be set manually.
+
+```puppet
+# Open-source: collection is required
+class { 'puppet_agent':
+  collection      => 'puppet8',
+  package_version => '8.10.0',
+}
+
+# PE: collection is auto-detected, but can be overridden
+class { 'puppet_agent':
+  package_version => 'auto',
+}
+```
+
+## Omitting `package_version`
+
+If `package_version` is not specified, the module performs no installation or upgrade actions. Only the `puppet_agent::configure` class is applied, which manages `puppet.conf` settings if `config` is declared.
+
+```puppet
+# Manages puppet.conf only — no package changes
+class { 'puppet_agent':
+  config => [
+    { section => 'main', setting => 'runinterval', value => '1h' },
+  ],
+}
+```

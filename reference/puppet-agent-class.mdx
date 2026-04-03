@@ -1,0 +1,121 @@
+---
+title: "puppet_agent class"
+description: "Reference for the puppet_agent class, which upgrades Puppet 4 and newer to the requested version."
+---
+
+## Overview
+
+The `puppet_agent` class upgrades Puppet 4 and newer to the requested version. It manages the puppet-agent package lifecycle including repository configuration, package installation, and service management across Linux, macOS, Windows, Solaris, and AIX platforms.
+
+The class performs no actions if `package_version` is not specified. It also takes no action on Puppet Enterprise infrastructure nodes (where `$::pe_server_version` is defined) to prevent a mismatch between agent and PE components.
+
+<Note>
+  The `puppet_agent` module does not support pre-Puppet 4 upgrades. If `$::aio_agent_version` is undefined on a target, the class will fail.
+</Note>
+
+## Public classes
+
+| Class | Description |
+|---|---|
+| `puppet_agent` | Main class. Upgrades the Puppet agent to the requested version. |
+| `puppet_agent::configure` | Manages settings in `puppet.conf` using the `$config` parameter. Does not require management of the agent package and is always present in the catalog. |
+
+## Private classes
+
+The following classes are internal to the module and are not intended to be declared directly.
+
+| Class | Description |
+|---|---|
+| `puppet_agent::install` | Called from `puppet_agent` to perform package installation. |
+| `puppet_agent::install::darwin` | Manages the install process for Darwin (macOS) targets. |
+| `puppet_agent::install::solaris` | Manages the install process for Solaris targets. |
+| `puppet_agent::install::suse` | Manages the install process for SUSE targets. |
+| `puppet_agent::install::windows` | Manages the install process for Windows targets. |
+| `puppet_agent::osfamily::aix` | Determines the puppet-agent package location for AIX. |
+| `puppet_agent::osfamily::darwin` | Determines the puppet-agent package location for Darwin. |
+| `puppet_agent::osfamily::debian` | Determines the puppet-agent package location for Debian. |
+| `puppet_agent::osfamily::redhat` | Determines the puppet-agent package location for RedHat. |
+| `puppet_agent::osfamily::solaris` | Determines the puppet-agent package location for Solaris. |
+| `puppet_agent::osfamily::suse` | Determines the puppet-agent package location for SUSE. |
+| `puppet_agent::osfamily::windows` | Determines the puppet-agent package location for Windows. |
+| `puppet_agent::params` | Sets variables according to platform. Called via `inherits`. |
+| `puppet_agent::prepare` | Prepares for the upgrade (downloads packages locally on some platforms). |
+| `puppet_agent::prepare::package` | Ensures the correct puppet-agent package is downloaded locally. |
+| `puppet_agent::prepare::puppet_config` | Manages the puppet.conf configuration before upgrade. |
+| `puppet_agent::service` | Ensures managed services are running after upgrade. |
+
+## Resource types
+
+### `puppet_agent_end_run`
+
+Stops the current Puppet run if a puppet-agent upgrade was performed. Used on platforms that manage the Puppet agent upgrade with a package resource, because resources evaluated after an upgrade may cause unexpected behavior due to a mix of old and new Ruby code being loaded in memory.
+
+Platforms that shell out to external scripts for upgrading (Windows, macOS, and Solaris 10) do not use this type.
+
+| Property/Parameter | Description |
+|---|---|
+| `end_run` (property) | Stops the current Puppet run. |
+| `name` (namevar) | The desired puppet-agent version. |
+
+### `puppet_agent_upgrade_error`
+
+Fails when a previous background installation failed. Checks for the existence of an installation failure log in Puppet's `$statedir` and raises an error with the log contents if it exists.
+
+| Property/Parameter | Description |
+|---|---|
+| `ensure_notexist` (property) | Whether or not the error log exists. |
+| `name` (namevar) | The name of the failure log to check for in puppet's `$statedir`. |
+
+## Class declaration examples
+
+<CodeGroup>
+
+```puppet Minimal declaration
+class { 'puppet_agent':
+  package_version => '8.9.0',
+}
+```
+
+```puppet Complete example with common parameters
+class { 'puppet_agent':
+  package_version      => '8.9.0',
+  collection           => 'puppet8',
+  manage_repo          => true,
+  manage_pki_dir       => true,
+  service_names        => ['puppet'],
+  install_options      => [],
+  config               => [
+    {
+      section => 'agent',
+      setting => 'runinterval',
+      value   => '1800',
+    },
+    {
+      section => 'agent',
+      setting => 'environment',
+      value   => 'production',
+    },
+  ],
+}
+```
+
+```puppet Using auto version (match the compiling master)
+class { 'puppet_agent':
+  package_version => 'auto',
+}
+```
+
+```puppet With internal mirror sources
+class { 'puppet_agent':
+  package_version => '8.9.0',
+  yum_source      => 'https://mirror.example.com/yum',
+  apt_source      => 'https://mirror.example.com/apt',
+  mac_source      => 'https://mirror.example.com/downloads',
+  windows_source  => 'https://mirror.example.com/downloads',
+  manage_repo     => true,
+}
+```
+
+</CodeGroup>
+
+For a full description of every parameter, see the [Parameters](/reference/parameters) page.

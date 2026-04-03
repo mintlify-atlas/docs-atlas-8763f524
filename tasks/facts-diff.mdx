@@ -1,0 +1,79 @@
+---
+title: "puppet_agent::facts_diff"
+description: "Compare Facter 3 and Facter 4 outputs using puppet facts diff. Requires Puppet >= 6.20.0 and < 7.0.0."
+---
+
+The `puppet_agent::facts_diff` task executes the `puppet facts diff` command to identify differences between Facter 3 and Facter 4 outputs. Use it when upgrading to a newer Puppet agent version to verify that fact values are consistent between the two Facter implementations.
+
+<Note>
+  This task requires Puppet **6.20.0** or later (up to but not including Puppet 7.0.0). The `exclude` parameter requires Puppet **6.22.0** or later. The task is specific to the Puppet 6.x Facter 3/4 transition period and does not run on Puppet 7 or later.
+</Note>
+
+## Parameters
+
+<ParamField path="exclude" type="Optional[String]">
+  A regular expression used to exclude specific facts from the diff output. Facts whose names match the regex are omitted from the result.
+
+  Requires Puppet >= 6.22.0. If you provide this parameter on a target running an older version, the task returns an error rather than running the command.
+</ParamField>
+
+## Return value
+
+Returns the output of `puppet facts diff`. When differences exist, the result is a JSON object where each key is a fact name and the value describes the change:
+
+```json
+{
+  "foo": {
+    "new_value": "bar",
+    "old_value": "baz"
+  }
+}
+```
+
+When no differences are found, the task returns the string `"No differences found"`.
+
+## Examples
+
+Run a facts diff on a target:
+
+```bash
+bolt task run puppet_agent::facts_diff --targets agent.example.com
+```
+
+Exclude facts matching a pattern (requires Puppet >= 6.22.0):
+
+```bash
+bolt task run puppet_agent::facts_diff \
+  --targets agent.example.com \
+  exclude='^(kernel|memory)'
+```
+
+---
+
+## puppet_agent::delete_local_filebucket
+
+The `puppet_agent::delete_local_filebucket` task removes the local filebucket cache from a target. The location of the filebucket is determined by reading the `clientbucketdir` Puppet configuration setting.
+
+### Parameters
+
+<ParamField path="force" type="Optional[Boolean]">
+  When `true`, ignore nonexistent files and errors during deletion. Equivalent to `rm -rf` behavior for the filebucket directory contents.
+</ParamField>
+
+### Return value
+
+On success, the task returns:
+
+```json
+{ "success": true }
+```
+
+On failure (for example, if the `clientbucketdir` does not exist and `force` is not set), the task returns an error result with a `puppet_agent/cannot-remove-error` kind.
+
+### Example
+
+```bash
+bolt task run puppet_agent::delete_local_filebucket \
+  --targets agent.example.com \
+  force=true
+```

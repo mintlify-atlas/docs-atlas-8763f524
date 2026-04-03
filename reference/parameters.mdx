@@ -1,0 +1,247 @@
+---
+title: "Parameters"
+description: "Complete reference for all parameters of the puppet_agent class."
+---
+
+All parameters below belong to the `puppet_agent` class. Declare the class using Puppet's `class` resource syntax or through Hiera data.
+
+## Package and version
+
+<ParamField path="package_version" type="Optional">
+  The package version to upgrade to. When set to `undef` (the default), the module performs no actions.
+
+  Special values:
+
+  - A version string such as `'8.9.0'` — installs that exact version.
+  - `'auto'` — reads the version from the compiling master's VERSION file (`/opt/puppetlabs/puppet/VERSION` on Linux/macOS, or `%env_windows_installdir%\VERSION` on Windows) and upgrades to match.
+  - `'latest'` — installs the latest available version. **Not supported on Windows, Solaris, AIX, or Darwin.**
+  - `'present'` — ensures the package is installed but does not enforce a specific version.
+
+  Default value: `undef`
+</ParamField>
+
+<ParamField path="package_name" type="String">
+  The name of the package to install or upgrade. Change this only if your packaging environment uses a non-standard package name.
+
+  Default value: `'puppet-agent'`
+</ParamField>
+
+<ParamField path="collection" type="String">
+  The Puppet collection to track. Valid values are `puppet7`, `puppet8`, `puppet`, `puppet7-nightly`, `puppet8-nightly`, `puppet-nightly`, `puppetcore7`, `puppetcore8`.
+
+  Default value: `$puppet_agent::params::collection` (resolved from platform facts)
+</ParamField>
+
+<ParamField path="arch" type="String">
+  The package architecture. Accepts any value matching the `Puppet_agent::Arch` type alias: `x86`, `x64`, `i386`, `i86pc`, `amd64`, `x86_64`, `power`, `sun4u`, `sun4v`, `ppc64le`, `aarch64`, or `PowerPC_POWER`.
+
+  Default value: `$facts['os']['architecture']`
+</ParamField>
+
+## Repository management
+
+<ParamField path="manage_repo" type="Boolean">
+  Whether to configure package repositories. Set to `false` when external repository managers such as Spacewalk or Satellite manage the repositories, so that you can add the puppet-agent package to internal repos and use the default package provider.
+
+  Default value: `true`
+</ParamField>
+
+<ParamField path="manage_pki_dir" type="Boolean">
+  Whether to manage the `/etc/pki` directory. Set to `false` if another module manages GPG keys and settings to avoid conflicts.
+
+  Default value: `true`
+</ParamField>
+
+<ParamField path="is_pe" type="Boolean">
+  Whether to install from Puppet Enterprise repos. Automatically enabled when the agent is communicating with a PE master.
+
+  Default value: `$puppet_agent::params::_is_pe` (resolved from platform facts)
+</ParamField>
+
+## Package sources
+
+<ParamField path="yum_source" type="String">
+  Base URL for mirrors of `yum.puppet.com`. The directory structure under this URL must match the structure of `yum.puppet.com`.
+
+  Default value: `'http://yum.puppet.com'`
+</ParamField>
+
+<ParamField path="apt_source" type="String">
+  Base URL for mirrors of `apt.puppet.com`. The directory structure under this URL must match the structure of `apt.puppet.com`.
+
+  Default value: `'https://apt.puppet.com'`
+</ParamField>
+
+<ParamField path="mac_source" type="String">
+  Base URL for mirrors of `downloads.puppet.com` that serve macOS packages. The directory structure must match `downloads.puppet.com`.
+
+  Default value: `'https://downloads.puppet.com'`
+</ParamField>
+
+<ParamField path="windows_source" type="String">
+  Base URL for mirrors of `downloads.puppet.com` that serve Windows packages. The directory structure must match `downloads.puppet.com`.
+
+  Default value: `'https://downloads.puppet.com'`
+</ParamField>
+
+<ParamField path="solaris_source" type="String">
+  Base URL for a mirror of Solaris packages. Solaris packages can currently only be served through `puppetlabs-pe_repo`, so this mirror must replicate a PE master's package server.
+
+  Default value: `'puppet:///pe_packages'`
+</ParamField>
+
+<ParamField path="aix_source" type="String">
+  Base URL for a mirror of AIX packages. AIX packages can currently only be served through `puppetlabs-pe_repo`, so this mirror must replicate a PE master's package server.
+
+  Default value: `'puppet:///pe_packages'`
+</ParamField>
+
+<ParamField path="absolute_source" type="Optional">
+  The exact, fully qualified path to the package file to install. When set, the entire path including the file name must be provided. Cannot be set at the same time as `source`.
+
+  Default value: `undef`
+</ParamField>
+
+<ParamField path="alternate_pe_source" type="Optional">
+  Base URL of a location that serves packages in the same directory structure as a PE master. The PE package directory structure (created by `puppetlabs-pe_repo`) follows the pattern:
+
+  ```
+  /packages/${pe_server_version}/${platform_tag}/${package_name}
+  ```
+
+  Default value: `undef`
+</ParamField>
+
+<ParamField path="use_alternate_sources" type="Boolean">
+  **Only applicable for PE installations.** When `true`, forces downloads to come from `$apt_source`, `$mac_source`, etc. rather than from the default PE master package server. Setting this to `true` also causes `alternate_pe_source` to be ignored.
+
+  Default value: `false`
+</ParamField>
+
+## Installation options
+
+<ParamField path="install_options" type="Array">
+  An array of additional options to pass to the package installer. Each element can be a `String` or a `Hash`. Options are automatically quoted when passed to the install command.
+
+  On Windows, file paths inside install options must use backslashes. Backslashes in double-quoted strings must be escaped (`\\`); backslashes in single-quoted strings can optionally be escaped.
+
+  Default value: `[]`
+</ParamField>
+
+<ParamField path="install_dir" type="Optional[Stdlib::Absolutepath]">
+  The directory to install the Puppet agent into. **Windows only.** This only applies when upgrading to a new version; it does not cause reinstallation of the same version to a new location.
+
+  Default value: `undef`
+</ParamField>
+
+<ParamField path="msi_move_locked_files" type="Boolean">
+  **Windows only.** When `true`, the module moves files known to cause file locks before installation, preventing unnecessary service restarts caused by locked files during the MSI upgrade.
+
+  Default value: `false`
+</ParamField>
+
+<ParamField path="wait_for_pxp_agent_exit" type="Optional">
+  **Windows only.** Defines the wait time (in milliseconds) for the PXP agent to exit before installation proceeds, as configured in `files/install_agent.ps1`. The default behavior waits 2 minutes (120000 ms).
+
+  Default value: `undef`
+</ParamField>
+
+<ParamField path="wait_for_puppet_run" type="Optional">
+  **Windows only.** Defines the wait time (in milliseconds) for the current Puppet agent run to finish before installation proceeds, as configured in `files/install_agent.ps1`. The default behavior waits 2 minutes (120000 ms).
+
+  Default value: `undef`
+</ParamField>
+
+## Service management
+
+<ParamField path="service_names" type="Array">
+  An array of service names to start after the agent is installed or upgraded. Pass an empty array to prevent the module from starting any services.
+
+  Default value: `$puppet_agent::params::service_names` (typically `['puppet']`)
+</ParamField>
+
+## puppet.conf configuration
+
+<ParamField path="config" type="Array[Puppet_agent::Config]">
+  An array of `Puppet_agent::Config` hashes that enforce settings in `puppet.conf`. Each hash must specify `section`, `setting`, and `value` (or `ensure => absent` to remove the setting). The module only manages a fixed set of allowed settings defined by the `Puppet_agent::Config_setting` type.
+
+  Example:
+
+  ```puppet
+  config => [
+    {
+      section => 'agent',
+      setting => 'runinterval',
+      value   => '1800',
+    },
+    {
+      section => 'agent',
+      setting => 'server',
+      value   => 'puppet.example.com',
+    },
+    {
+      section => 'agent',
+      setting => 'noop',
+      ensure  => 'absent',
+    },
+  ]
+  ```
+
+  Default value: `[]`
+</ParamField>
+
+## Repository proxy
+
+<ParamField path="proxy" type="Optional">
+  Proxy URL to use when configuring yum repositories. Useful for agents in DMZ environments that require a proxy to reach the repository provided by a Puppet server.
+
+  Default value: `undef`
+</ParamField>
+
+<ParamField path="disable_proxy" type="Boolean">
+  When `true`, disables proxy usage for repository access.
+
+  Default value: `false`
+</ParamField>
+
+<ParamField path="skip_if_unavailable" type="Variant[Boolean, String]">
+  For yum-based repositories, sets the `skip_if_unavailable` option on the `yumrepo` resource. Pass `true`, `false`, or `'absent'` to remove the option.
+
+  Default value: `'absent'`
+</ParamField>
+
+## Authentication
+
+<ParamField path="username" type="Optional">
+  The username for downloading packages from a source location that requires authentication.
+
+  Default value: `undef`
+</ParamField>
+
+<ParamField path="password" type="Optional[Sensitive]">
+  The password for downloading packages from a source location that requires authentication. Use Puppet's `Sensitive` data type to prevent the value from being logged.
+
+  Default value: `undef`
+</ParamField>
+
+## Version file
+
+<ParamField path="version_file_path" type="Stdlib::Absolutepath">
+  The path to the Puppet agent `VERSION` file. Used when `package_version => 'auto'` to read the version of the compiling master.
+
+  Default value: `'/opt/puppetlabs/puppet/VERSION'`
+</ParamField>
+
+## Deprecated parameters
+
+<Warning>
+  The `source` parameter is included for compatibility with puppet_agent module versions 1.0 and 2.0 only. Prefer the platform-specific source parameters (`absolute_source`, `apt_source`, `yum_source`, `mac_source`, `windows_source`, etc.) for all new configurations.
+</Warning>
+
+<ParamField path="source" type="Optional" deprecated>
+  **Deprecated.** The location to find packages. For Unix and macOS agents, replaces the base URL. For Windows agents, used as a fully qualified path. Cannot be set at the same time as `absolute_source`.
+
+  Prefer `absolute_source`, `apt_source`, `yum_source`, `mac_source`, or `windows_source` instead.
+
+  Default value: `undef`
+</ParamField>

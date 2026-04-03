@@ -1,0 +1,73 @@
+---
+title: "Requirements"
+description: "Supported operating systems, Puppet version requirements, and module dependencies for puppetlabs-puppet_agent."
+---
+
+## Puppet version
+
+The `puppet_agent` module requires Puppet **7.0.0 or later**, up to but not including Puppet 9.
+
+| Requirement | Version range |
+|-------------|--------------|
+| Puppet      | `>= 7.0.0 < 9.0.0` |
+
+<Note>
+  The **agents being upgraded** must be running Puppet 6 as a minimum. They must already be pointed at a Puppet Server running version 6 or greater and successfully applying catalogs compiled with the Puppet 6 or newer language. The module does not support pre-Puppet 4 upgrades.
+</Note>
+
+## Supported operating systems
+
+The module supports the following operating systems:
+
+| Family | Operating systems |
+|--------|------------------|
+| Red Hat | RedHat, CentOS, OracleLinux, Scientific, AlmaLinux, Rocky, AmazonLinux |
+| Debian | Debian, Ubuntu |
+| SUSE | SLES |
+| Fedora | Fedora |
+| Windows | Windows |
+| macOS | OSX |
+| Unix | AIX, Solaris |
+
+<Note>
+  AIX and Solaris packages are only available through Puppet Enterprise. You must use `puppetlabs-pe_repo` to create repositories for these platforms on the PE primary server. Setting `package_version => 'latest'` is not supported on Windows, Solaris, AIX, or macOS.
+</Note>
+
+## Module dependencies
+
+The following modules are installed automatically when you run `puppet module install puppetlabs-puppet_agent`:
+
+| Module | Required version |
+|--------|-----------------|
+| [puppetlabs-stdlib](https://forge.puppet.com/puppetlabs/stdlib) | `>= 9.0.0 < 10.0.0` |
+| [puppetlabs-inifile](https://forge.puppet.com/puppetlabs/inifile) | `>= 6.1.0 < 7.0.0` |
+| [puppetlabs-apt](https://forge.puppet.com/puppetlabs/apt) | `>= 10.0.0 < 12.0.0` |
+| [puppetlabs-facts](https://forge.puppet.com/puppetlabs/facts) | `>= 0.5.0 < 2.0.0` |
+| [puppetlabs-powershell](https://forge.puppet.com/puppetlabs/powershell) | `>= 6.0.2 < 7.0.0` |
+
+<Note>
+  The `puppet_agent::install_shell` Bolt task requires the `facts::bash` implementation from `puppetlabs-facts`. Both modules are included with Bolt. If you use the task outside of Bolt, ensure the `facts` module is installed to the same `modules` directory as `puppet_agent`.
+</Note>
+
+## Known platform limitations
+
+**macOS**: Open source packages are not supported in `puppet_agent` module releases prior to v2.1.0.
+
+**Windows**:
+
+- Upgrading by running `puppet agent -t` interactively requires leaving the console open until the upgrade finishes before using the `puppet` command again.
+- MSI installation failures do not produce an error in the Puppet run output. Examine the MSI log file (named `puppet-<timestamp>-installer.log`) to diagnose failures.
+- The `package_version => 'latest'` value is not supported.
+
+**Linux, AIX, Solaris 11**: Upgrading ends the current Puppet run after the `puppet-agent` upgrade finishes. When running as a daemon, Puppet automatically starts a new agent run after the upgrade completes.
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Quick start" icon="rocket" href="/quickstart">
+    Install the module and upgrade your first agent
+  </Card>
+  <Card title="Installation & upgrade" icon="arrow-up-from-bracket" href="/guides/basic-installation">
+    Advanced sourcing options including mirrors, PE master, and absolute paths
+  </Card>
+</CardGroup>

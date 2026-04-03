@@ -1,0 +1,134 @@
+---
+title: "Puppet Enterprise"
+description: "How the puppet_agent module behaves in Puppet Enterprise environments, including PE-specific platforms, alternate masters, and repository management."
+---
+
+The `puppet_agent` module has first-class support for Puppet Enterprise (PE). Several behaviors differ from open-source Puppet installations, and certain parameters are PE-only.
+
+## Auto-detection of PE
+
+The `is_pe` parameter is automatically set to `true` when the agent is communicating with a PE primary server. Detection works by checking for the `is_pe` fact or the presence of the `pe_anchor` resource type from the `puppet_enterprise` module:
+
+```puppet
+# From puppet_agent::params:
+$_is_pe = (getvar('::is_pe') or defined('pe_anchor'))
+```
+
+You do not need to set `is_pe` manually in most cases. When it resolves to `true`, the module changes its default package source from the public Puppet download sites to the PE primary server's built-in package serve.
+
+## Package delivery from the PE master
+
+In PE, agent packages are served directly by the primary server over HTTPS on port 8140. The module configures the appropriate package repository to point at the master using the agent's existing SSL certificates for authentication.
+
+The URL structure used for PE package repos is:
+
+```
+https://<puppet_master_server>:8140/packages/<pe_server_version>/<platform_tag>/
+```
+
+The `collection` parameter does not need to be set manually in PE. It is derived automatically from the PE version:
+
+| PE version range | Collection used |
+|---|---|
+| < 2018.1.3 | `PC1` |
+| 2018.1.3 – < 2018.2 | `puppet5` |
+| 2018.2 – < 2021.0 | `puppet6` |
+| 2021.0 – < 2023.3 | `puppet7` |
+| >= 2023.3 | `puppet8` |
+
+## Alternate PE master
+
+If your packages are served by `puppetlabs-pe_repo` but from a host other than the current PE primary server, use `alternate_pe_source` to point to it.
+
+The module appends the standard PE package path structure to the URL you provide:
+
+```
+/packages/<pe_server_version>/<platform_tag>/<package_name>
+```
+
+```puppet
+class { 'puppet_agent':
+  package_version     => 'auto',
+  alternate_pe_source => 'https://alternate-pe-master.example.com:8140',
+}
+```
+
+<Note>
+  `alternate_pe_source` is ignored when `use_alternate_sources` is set to `true`.
+</Note>
+
+## Forcing downloads from public sources
+
+By default, PE installations always download from the PE master. To override this and download from the public Puppet download sites (or your mirrors of them), set `use_alternate_sources => true`.
+
+<Warning>
+  This overrides the PE default behavior. Do **not** set this parameter if you want to continue downloading packages from the PE master. It also causes `alternate_pe_source` to be ignored.
+</Warning>
+
+```puppet
+class { 'puppet_agent':
+  package_version       => '8.10.0',
+  use_alternate_sources => true,
+  yum_source            => 'https://my-puppet-yum-mirror.example.com',
+  apt_source            => 'https://my-puppet-apt-mirror.example.com',
+}
+```
+
+## PE-only platforms: AIX and Solaris
+
+AIX and Solaris packages are **only available through PE**. They cannot be downloaded from the public Puppet download sites. Packages for these platforms must be created on the PE master using the `puppetlabs-pe_repo` module, then either served directly from the master or mirrored.
+
+To point agents at a mirror of the PE master's AIX or Solaris package serve:
+
+```puppet
+# AIX
+class { 'puppet_agent':
+  package_version => 'auto',
+  aix_source      => 'https://my-pe-master-mirror.example.com',
+}
+```
+
+```puppet
+# Solaris
+class { 'puppet_agent':
+  package_version => 'auto',
+  solaris_source  => 'https://my-pe-master-mirror.example.com',
+}
+```
+
+## Disabling repository management
+
+If your infrastructure uses Satellite or Spacewalk to manage repositories, you can disable the module's repository management and rely on your pre-configured repositories instead.
+
+Set `manage_repo => false` to skip configuring zypper/yum/apt/Solaris repositories. The module will use the native package provider to install from whatever repositories are already configured on the host.
+
+```puppet
+class { 'puppet_agent':
+  package_version => '8.10.0',
+  manage_repo     => false,
+}
+```
+
+## Authenticated package sources
+
+If your package source requires HTTP authentication (for example, a private mirror or an authenticated proxy), supply credentials with the `username` and `password` parameters.
+
+On Debian-based systems, the module writes a machine-specific entry to `/etc/apt/auth.conf.d/` using these credentials. On RPM-based systems, the credentials are passed to the `yumrepo` resource.
+
+```puppet
+class { 'puppet_agent':
+  collection      => 'puppet8',
+  package_version => '8.10.0',
+  yum_source      => 'https://private-mirror.example.com',
+  username        => 'repouser',
+  password        => Sensitive('s3cr3t'),
+}
+```
+
+<Note>
+  The `password` parameter accepts a `Sensitive` value to prevent the secret from appearing in Puppet reports and logs. Wrap the string in `Sensitive()` as shown above.
+</Note>
+
+## PE infrastructure nodes
+
+The module performs **no actions** on PE infrastructure nodes (primary servers, compilers, replica servers). This is to prevent a version mismatch between the agent and core PE components. Infrastructure nodes are identified by the presence of the `$::pe_server_version` variable.

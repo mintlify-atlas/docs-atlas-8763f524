@@ -1,0 +1,155 @@
+---
+title: "Contributing"
+description: "Guidelines for contributing to the puppetlabs-puppet_agent module, including development workflows, code review requirements, and how to get help."
+---
+
+Puppet, Inc. modules on the Puppet Forge are open projects, and community contributions are essential for keeping them great. We can't access the huge number of platforms and myriad hardware, software, and deployment configurations that Puppet is intended to serve. We want to keep it as easy as possible to contribute changes so that our modules work in your environment.
+
+For the full module contribution guide, see the [Puppet module contribution guide](https://puppet.com/docs/puppet/latest/contributing.html).
+
+Report bugs and request features in the issue tracker: [https://tickets.puppetlabs.com/browse/MODULES](https://tickets.puppetlabs.com/browse/MODULES)
+
+## Code review requirement
+
+<Warning>
+  All changes must be reviewed by a project developer who did not write the code — this applies even if you have commit access to the repository. The record of someone performing the merge serves as the record that a code review was completed.
+</Warning>
+
+Even with commit access, you must go through the standard pull request process and have someone else review and merge your changes.
+
+## Important files
+
+Before making changes, familiarize yourself with these key files:
+
+- **`manifests/init.pp`** — The entrypoint for the module. Describes the module's parameters, includes other classes (such as `prepare` and `install`), and handles platform-specific exception cases.
+- **`templates/do_install.sh.erb`** — Calls the other installation scripts in the same directory.
+
+## Contribution workflow
+
+<Steps>
+  <Step title="Fork and clone the repository">
+    Fork the [puppetlabs-puppet_agent repository](https://github.com/puppetlabs/puppetlabs-puppet_agent) on GitHub and clone it locally.
+  </Step>
+  <Step title="Install dependencies">
+    Install module dependencies listed in `metadata.json` using `puppet module install`. Install Ruby gem dependencies using bundler:
+
+    ```bash
+    bundle install --path .bundle/gems
+    ```
+  </Step>
+  <Step title="Make your changes">
+    Make code changes. Use one of the iterative development workflows below to test changes quickly as you work.
+  </Step>
+  <Step title="Run the tests">
+    Before committing, ensure all tests pass locally:
+
+    ```bash
+    bundle exec rake spec
+    ```
+
+    See the [Testing](/development/testing) page for full details on running unit and acceptance tests.
+  </Step>
+  <Step title="Open a pull request">
+    Push your branch and open a pull request against the `main` branch. Your changes must be reviewed and merged by a project developer who did not write the code.
+  </Step>
+</Steps>
+
+## Development workflows
+
+### Docker workflow
+
+For iterative development using Docker, the following scripts are available:
+
+- `docker/bin/upgrade.sh`
+- `docker/bin/versions.sh`
+
+Platform-specific Dockerfiles:
+
+- **Ubuntu**: `docker/ubuntu/Dockerfile`
+- **CentOS**: `docker/centos/Dockerfile`
+
+<Note>
+  Docker will not start systemd services due to a Docker limitation. It will upgrade packages correctly and is suitable for the majority of module development.
+</Note>
+
+### VMPooler workflow
+
+<Steps>
+  <Step title="Forward your SSH key">
+    Forward your SSH key to enable GitHub operations from the remote machine.
+  </Step>
+  <Step title="Ensure your editor supports remote editing">
+    Confirm your editor can edit files on the remote host.
+  </Step>
+  <Step title="Check out a VMPooler machine">
+    Request a VM from VMPooler.
+  </Step>
+  <Step title="Clone the module">
+    Clone the `puppetlabs-puppet_agent` repository onto the VM.
+  </Step>
+  <Step title="Apply and test">
+    Run `puppet apply` to test your changes as you work.
+  </Step>
+</Steps>
+
+### Puppet Enterprise exclusive platforms
+
+For platforms that are only available through Puppet Enterprise, use the following manual testing workflow:
+
+<Steps>
+  <Step title="Install an old PE on a master">
+    Install an older version of PE on a master node (typically RHEL). Declare the `pe_repo` classes for each agent platform you are testing (for example, Windows or Fedora) using the PE Console.
+  </Step>
+  <Step title="Install a new PE and run the agent">
+    Install a newer PE version on the same master. Run the Puppet agent so that the `pe_repo` platforms have the new agent package available.
+  </Step>
+  <Step title="Copy the local module to the master">
+    Copy your local `puppetlabs-puppet_agent` module to `/etc/puppetlabs/code/environment/production/modules/` on the master. Install any module dependencies listed in `metadata.json` using `puppet module install`.
+  </Step>
+  <Step title="Provision the agent VM">
+    Grab a VM to use as the agent node, either in a local hypervisor or in VCloud.
+  </Step>
+  <Step title="Install the old agent and link to the master">
+    Install the old agent by curling the old PE's `install.bash` script onto the agent VM and running `puppet agent -t` to link up with the master. Sign the agent's CSR on the master.
+  </Step>
+  <Step title="Declare the puppet_agent class">
+    Declare the `puppet_agent` class in the site manifest (`site.pp`), setting `package_version` to the version returned by the master's `aio_agent_version` fact.
+  </Step>
+  <Step title="Run the agent and verify">
+    On the agent node, run `puppet agent -t`. To verify the upgrade succeeded, check the `aio_agent_version` fact on the agent and confirm it matches the version reported on the master.
+  </Step>
+</Steps>
+
+## Commit access
+
+If you have commit access to the repository, you still must go through the pull request process and have another project developer review and merge your changes. The rule is that **all changes must be reviewed by a project developer who did not write the code**, ensuring every change goes through a proper code review. The merge record serves as proof that the review was performed.
+
+## CI
+
+An ad-hoc CI job can be run against a branch from the [Jenkins CI view](https://jenkins-master-prod-1.delivery.puppetlabs.net/view/puppet-agent/view/puppetlabs-puppet_agent%20module/view/ad-hoc/).
+
+## Get help
+
+<CardGroup cols={2}>
+  <Card title="Puppet help messageboard" icon="circle-question" href="http://puppet.com/community/get-help">
+    Community support and discussion.
+  </Card>
+  <Card title="Module contribution guide" icon="book" href="https://puppet.com/docs/puppet/latest/contributing.html">
+    Full guidelines for contributing to Puppet modules.
+  </Card>
+  <Card title="GitHub pull request documentation" icon="github" href="http://help.github.com/send-pull-requests/">
+    How to submit pull requests on GitHub.
+  </Card>
+  <Card title="Writing tests guide" icon="flask" href="https://docs.puppet.com/guides/module_guides/bgtm.html#step-three-module-testing">
+    Best practices for writing Puppet module tests.
+  </Card>
+</CardGroup>
+
+### Slack
+
+Join the conversation on [slack.puppet.com](https://slack.puppet.com) in these channels:
+
+- `#forge-modules` — Puppet Forge module development
+- `#puppet-dev` — General Puppet development
+- `#windows` — Windows-specific topics
+- `#voxpupuli` — Vox Pupuli community modules

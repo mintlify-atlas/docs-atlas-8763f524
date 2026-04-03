@@ -1,0 +1,112 @@
+---
+title: "puppet_agent::install"
+description: "Install the puppet-agent package on Linux, macOS, and Windows targets using Puppet Bolt."
+---
+
+The `puppet_agent::install` task installs the puppet-agent package on a target node. It supports installing from Puppet's official repositories, custom mirrors, absolute local paths, and authenticated sources.
+
+<Warning>
+  Do not use this task to upgrade existing Windows agents. Windows upgrades have additional requirements beyond simply installing the MSI. Use the `puppet_agent` class applied via Bolt apply or your standard Puppet deployment for Windows upgrades.
+</Warning>
+
+## Parameters
+
+<ParamField path="version" type="Optional[String]">
+  The version of puppet-agent to install. Defaults to `latest` when no agent is installed. If an agent is already installed and no version is specified, the task exits without making changes.
+</ParamField>
+
+<ParamField path="collection" type="Optional[Enum]">
+  The Puppet collection to install from. Defaults to `puppet`, which maps to the latest collection released.
+
+  Accepted values: `puppet7`, `puppet8`, `puppet`, `puppet7-nightly`, `puppet8-nightly`, `puppet-nightly`, `puppetcore7`, `puppetcore8`, `puppetcore8-nightly`
+</ParamField>
+
+<ParamField path="absolute_source" type="Optional[String]">
+  The absolute source location of the puppet-agent package. Provide the full path including the package name. No directory structure is assumed.
+</ParamField>
+
+<ParamField path="yum_source" type="Optional[String]">
+  Base URL for a yum repository mirror. Directories under the URL must match the structure of `yum.puppet.com`. Defaults to `http://yum.puppet.com`.
+</ParamField>
+
+<ParamField path="apt_source" type="Optional[String]">
+  Base URL for an apt repository mirror. Directories under the URL must match the structure of `apt.puppet.com`. Defaults to `https://apt.puppet.com`.
+</ParamField>
+
+<ParamField path="mac_source" type="Optional[String]">
+  Base URL for a macOS package mirror. Directories must match the structure of `downloads.puppet.com`. Defaults to `http://downloads.puppet.com`.
+</ParamField>
+
+<ParamField path="windows_source" type="Optional[String]">
+  Base URL for a Windows package mirror. Directories must match the structure of `downloads.puppet.com`. Defaults to `http://downloads.puppet.com`.
+</ParamField>
+
+<ParamField path="install_options" type="Optional[String]">
+  Additional arguments to pass to the Windows installer. Defaults to `REINSTALLMODE="amus"`. Only applies to the PowerShell implementation on Windows targets.
+</ParamField>
+
+<ParamField path="stop_service" type="Optional[Boolean]">
+  Whether to stop the puppet agent service after installation completes. When `true`, the task runs `puppet resource service puppet ensure=stopped enable=false` after installing.
+</ParamField>
+
+<ParamField path="retry" type="Optional[Integer]" default="5">
+  The number of retries to attempt if a network connectivity failure occurs during package download. Defaults to `5`.
+</ParamField>
+
+<ParamField path="username" type="Optional[String]">
+  Username for downloading from a source that requires authentication. Used with `puppetcore` collections and authenticated mirrors.
+</ParamField>
+
+<ParamField path="password" type="Optional[String]">
+  Password for downloading from a source that requires authentication. This parameter is marked sensitive and will not appear in Bolt logs.
+</ParamField>
+
+## Return value
+
+The task returns the output of the installation script as a string.
+
+## Examples
+
+Install the latest puppet-agent from the `puppet8` collection:
+
+```bash
+bolt task run puppet_agent::install \
+  --targets agent.example.com \
+  collection=puppet8
+```
+
+Install a specific version:
+
+```bash
+bolt task run puppet_agent::install \
+  --targets agent.example.com \
+  version=8.10.0 \
+  collection=puppet8
+```
+
+Install from an internal yum mirror and stop the service afterward:
+
+```bash
+bolt task run puppet_agent::install \
+  --targets web1.example.com,web2.example.com \
+  collection=puppet8 \
+  yum_source=https://puppet-mirror.internal.example.com \
+  stop_service=true
+```
+
+Install from an absolute local path on the target:
+
+```bash
+bolt task run puppet_agent::install \
+  --targets windows-node.example.com \
+  absolute_source='C:\packages\puppet-agent-8.10.0-x64.msi'
+```
+
+## Implementation notes
+
+The task has two implementations:
+
+- **`install_shell.sh`** — Used on Unix/Linux/macOS targets with a `shell` feature. Requires the `facts::bash` implementation from the `facts` module to detect the platform.
+- **`install_powershell.ps1`** — Used on Windows targets with a `powershell` feature.
+
+The shell implementation uses `wget`, `curl`, `fetch`, Perl LWP, Perl File::Fetch, Python 3 `urllib.request`, or `apt-helper` — whichever is available — to download packages.
